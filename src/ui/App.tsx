@@ -192,8 +192,7 @@ export function App() {
                   locked={locked}
                   onDigit={(digit) => {
                     dispatch({ type: 'digit', digit, cleanNotes })
-                    // Notizen sammelt man mehrere am Stück, eine Ziffer ist mit einem Tipp fertig.
-                    if (!game.noteMode) setPadOpen(false)
+                    setPadOpen(false)
                   }}
                   onErase={() => {
                     dispatch({ type: 'erase' })
