@@ -4,6 +4,8 @@ import type { Game } from '../game/game'
 interface Props {
   game: Game
   errors: Set<number>
+  highlightRegions: boolean
+  highlightSame: boolean
   onSelect(cell: number): void
 }
 
@@ -17,9 +19,9 @@ function describe(game: Game, cell: number, isError: boolean): string {
   return `${place}, ${value}${game.givens[cell] ? ', vorgegeben' : ''}${isError ? ', Fehler' : ''}`
 }
 
-export function Board({ game, errors, onSelect }: Props) {
+export function Board({ game, errors, highlightRegions, highlightSame, onSelect }: Props) {
   const { selected, values, notes, givens } = game
-  const activeDigit = values[selected]
+  const activeDigit = highlightSame ? values[selected] : 0
 
   return (
     <div className="board" role="group" aria-label="Sudoku-Brett">
@@ -30,7 +32,7 @@ export function Board({ game, errors, onSelect }: Props) {
         if (rowOf(cell) % 3 === 2 && rowOf(cell) < 8) classes.push('box-bottom')
         if (boxOf(cell) % 2 === 1) classes.push('alt')
         if (givens[cell]) classes.push('given')
-        if (PEERS[selected].includes(cell)) classes.push('peer')
+        if (highlightRegions && PEERS[selected].includes(cell)) classes.push('peer')
         if (activeDigit && value === activeDigit) classes.push('same')
         if (cell === selected) classes.push('selected')
         if (errors.has(cell)) classes.push('error')

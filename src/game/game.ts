@@ -23,7 +23,7 @@ export type GameAction =
   | { type: 'restart' }
   | { type: 'select'; cell: number }
   | { type: 'move'; rows: number; cols: number }
-  | { type: 'digit'; digit: number }
+  | { type: 'digit'; digit: number; cleanNotes: boolean }
   | { type: 'erase' }
   | { type: 'toggle-notes' }
   | { type: 'undo' }
@@ -51,12 +51,12 @@ export const isFull = (game: Game) => game.values.every((v) => v !== 0)
 export const wrongCells = (game: Game) => CELLS.filter((c) => game.values[c] !== 0 && game.values[c] !== game.solution[c])
 
 /**
- * Zu markierende Fehler: Doppelte Ziffern verstoßen sichtbar gegen die Regeln und werden immer gezeigt,
- * andere falsche Ziffern nur bei sofortiger Prüfung oder nach einer Prüfung auf Knopfdruck.
+ * Zu markierende Fehler: doppelte Ziffern (sichtbarer Regelverstoß) und Ziffern, die nicht zur Lösung
+ * passen. Letztere entweder sofort oder erst nach einer Prüfung auf Knopfdruck.
  */
-export function visibleErrors(game: Game, instantCheck: boolean): Set<number> {
-  const errors = findConflicts(game.values)
-  for (const c of instantCheck ? wrongCells(game) : (game.checked ?? [])) errors.add(c)
+export function visibleErrors(game: Game, show: { instantCheck: boolean; markDuplicates: boolean }): Set<number> {
+  const errors = show.markDuplicates ? findConflicts(game.values) : new Set<number>()
+  for (const c of show.instantCheck ? wrongCells(game) : (game.checked ?? [])) errors.add(c)
   return errors
 }
 
@@ -68,7 +68,7 @@ const change = (game: Game, next: Snapshot): Game => ({
   checked: null,
 })
 
-function enterDigit(game: Game, digit: number): Game {
+function enterDigit(game: Game, digit: number, cleanNotes: boolean): Game {
   const cell = game.selected
   if (game.givens[cell]) return game
   const values = [...game.values]
@@ -84,7 +84,7 @@ function enterDigit(game: Game, digit: number): Game {
   }
   values[cell] = digit
   notes[cell] = 0
-  for (const p of PEERS[cell]) if (has(notes[p], digit)) notes[p] &= ~bit(digit)
+  if (cleanNotes) for (const p of PEERS[cell]) if (has(notes[p], digit)) notes[p] &= ~bit(digit)
   const next = change(game, { values, notes })
   return digit === game.solution[cell] ? next : { ...next, mistakes: game.mistakes + 1 }
 }
@@ -103,7 +103,7 @@ export function gameReducer(game: Game | null, action: GameAction): Game | null 
 
   switch (action.type) {
     case 'digit':
-      return enterDigit(game, action.digit)
+      return enterDigit(game, action.digit, action.cleanNotes)
     case 'erase': {
       const cell = game.selected
       if (game.givens[cell] || (!game.values[cell] && !game.notes[cell])) return game

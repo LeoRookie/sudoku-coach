@@ -3,6 +3,7 @@ import { DIGITS } from '../engine/board'
 import { DIFFICULTIES, difficultySpec, type Difficulty } from '../engine/generator'
 import { createPuzzle } from '../game/createPuzzle'
 import { gameReducer, isFull, isSolved, restoreGame, visibleErrors, type GameAction } from '../game/game'
+import { loadSettings, SETTINGS, type Settings } from '../game/settings'
 import { load, save } from '../game/storage'
 import { Board } from './Board'
 import { Dialog } from './Dialog'
@@ -16,7 +17,7 @@ const ARROWS: Record<string, [rows: number, cols: number]> = {
   ArrowRight: [0, 1],
 }
 
-function actionForKey(event: KeyboardEvent): GameAction | null {
+function actionForKey(event: KeyboardEvent, cleanNotes: boolean): GameAction | null {
   const key = event.key.toLowerCase()
   if (event.ctrlKey || event.metaKey) {
     if (key === 'z') return { type: event.shiftKey ? 'redo' : 'undo' }
@@ -26,7 +27,7 @@ function actionForKey(event: KeyboardEvent): GameAction | null {
   if (event.altKey) return null
   const arrow = ARROWS[event.key]
   if (arrow) return { type: 'move', rows: arrow[0], cols: arrow[1] }
-  if (/^[1-9]$/.test(key)) return { type: 'digit', digit: Number(key) }
+  if (/^[1-9]$/.test(key)) return { type: 'digit', digit: Number(key), cleanNotes }
   if (key === 'backspace' || key === 'delete' || key === '0') return { type: 'erase' }
   if (key === 'n') return { type: 'toggle-notes' }
   return null
@@ -34,8 +35,9 @@ function actionForKey(event: KeyboardEvent): GameAction | null {
 
 export function App() {
   const [game, dispatch] = useReducer(gameReducer, null, () => restoreGame(load('game')))
-  const [instantCheck, setInstantCheck] = useState(() => load('instant-check') !== false)
-  const [dialog, setDialog] = useState<'new' | 'solved' | null>(null)
+  const [settings, setSettings] = useState(loadSettings)
+  const { instantCheck, cleanNotes } = settings
+  const [dialog, setDialog] = useState<'new' | 'solved' | 'settings' | null>(null)
   const [paused, setPaused] = useState(false)
   const [creating, setCreating] = useState<Difficulty | null>(null)
   const [failed, setFailed] = useState(false)
@@ -78,7 +80,7 @@ export function App() {
   useEffect(() => {
     if (game) save('game', game)
   }, [game])
-  useEffect(() => save('instant-check', instantCheck), [instantCheck])
+  useEffect(() => save('settings', settings), [settings])
 
   const wasSolved = useRef(solved)
   useEffect(() => {
@@ -89,14 +91,14 @@ export function App() {
   useEffect(() => {
     if (!playing) return
     const onKey = (event: KeyboardEvent) => {
-      const action = actionForKey(event)
+      const action = actionForKey(event, cleanNotes)
       if (!action) return
       event.preventDefault()
       dispatch(action)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [playing])
+  }, [playing, cleanNotes])
 
   // Tastatur-Fokus folgt der Auswahl, wenn er schon auf dem Brett liegt.
   const selected = game?.selected
@@ -108,7 +110,8 @@ export function App() {
 
   const select = useCallback((cell: number) => dispatch({ type: 'select', cell }), [])
 
-  const errors = game ? visibleErrors(game, instantCheck) : new Set<number>()
+  const errors = game ? visibleErrors(game, settings) : new Set<number>()
+  const toggle = (key: keyof Settings) => setSettings((s) => ({ ...s, [key]: !s[key] }))
   const remaining = (digit: number) => 9 - (game?.values.filter((v) => v === digit).length ?? 0)
 
   let status = ''
@@ -124,9 +127,14 @@ export function App() {
     <main>
       <header>
         <h1>Sudoku-Coach</h1>
-        <button type="button" className="primary" disabled={creating !== null} onClick={() => setDialog('new')}>
-          Neues Spiel
-        </button>
+        <div className="header-actions">
+          <button type="button" className="icon" aria-label="Einstellungen" onClick={() => setDialog('settings')}>
+            <Icon name="settings" />
+          </button>
+          <button type="button" className="primary" disabled={creating !== null} onClick={() => setDialog('new')}>
+            Neues Spiel
+          </button>
+        </div>
       </header>
 
       <section className="play" aria-busy={creating !== null}>
@@ -146,7 +154,13 @@ export function App() {
 
         <div className="stage">
           {game && !paused && !creating ? (
-            <Board game={game} errors={errors} onSelect={select} />
+            <Board
+              game={game}
+              errors={errors}
+              highlightRegions={settings.highlightRegions}
+              highlightSame={settings.highlightSame}
+              onSelect={select}
+            />
           ) : (
             <div className="board cover">
               {creating ? (
@@ -190,27 +204,23 @@ export function App() {
               <button
                 key={d}
                 type="button"
-                disabled={!playing || remaining(d) <= 0}
+                disabled={!playing || (settings.lockComplete && remaining(d) <= 0)}
                 aria-label={`${d}, noch ${Math.max(0, remaining(d))} übrig`}
-                onClick={() => dispatch({ type: 'digit', digit: d })}
+                onClick={() => dispatch({ type: 'digit', digit: d, cleanNotes })}
               >
                 {d}
                 <small>{Math.max(0, remaining(d))}</small>
               </button>
             ))}
           </div>
-          <div className="options">
-            <label>
-              <input type="checkbox" checked={instantCheck} onChange={(e) => setInstantCheck(e.target.checked)} />
-              Fehler sofort zeigen
-            </label>
-            {!instantCheck && (
+          {!instantCheck && (
+            <div className="options">
               <button type="button" disabled={!playing} onClick={() => dispatch({ type: 'check' })}>
                 <Icon name="check" />
                 Prüfen
               </button>
-            )}
-          </div>
+            </div>
+          )}
         </div>
       </section>
 
@@ -234,6 +244,25 @@ export function App() {
             )}
             <button type="button" onClick={() => setDialog(null)}>
               Abbrechen
+            </button>
+          </div>
+        </Dialog>
+      )}
+
+      {dialog === 'settings' && (
+        <Dialog title="Einstellungen" onClose={() => setDialog(null)}>
+          <div className="settings">
+            {SETTINGS.map(({ key, name, description }) => (
+              <label key={key}>
+                <b>{name}</b>
+                <small>{description}</small>
+                <input id={`setting-${key}`} type="checkbox" role="switch" checked={settings[key]} onChange={() => toggle(key)} />
+              </label>
+            ))}
+          </div>
+          <div className="dialog-actions">
+            <button type="button" className="primary" onClick={() => setDialog(null)}>
+              Fertig
             </button>
           </div>
         </Dialog>

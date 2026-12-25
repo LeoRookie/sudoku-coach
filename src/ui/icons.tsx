@@ -5,6 +5,7 @@ const PATHS = {
   notes: 'M4 20l1-5L16 4a2 2 0 0 1 3 0l1 1a2 2 0 0 1 0 3L9 19l-5 1M14 6l4 4',
   check: 'm4 12 5 6L20 6',
   pause: 'M8 5v14M16 5v14',
+  settings: 'M4 7h9M19 7h1M4 17h1M11 17h9M13 7a3 3 0 1 0 6 0 3 3 0 1 0-6 0M5 17a3 3 0 1 0 6 0 3 3 0 1 0-6 0',
   play: 'M7 4v16l13-8z',
 }
 
