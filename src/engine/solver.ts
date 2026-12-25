@@ -1,10 +1,13 @@
 import { ALL, bit, CELLS, findConflicts, PEERS, type Grid } from './board'
 import { TECHNIQUE_BY_ID, TECHNIQUES, type Level, type SolverState, type Step, type Technique } from './techniques'
 
-/** Startzustand: Kandidaten ergeben sich allein aus den gesetzten Ziffern. */
-export function createState(grid: Grid): SolverState {
+/**
+ * Startzustand: Kandidaten ergeben sich aus den gesetzten Ziffern.
+ * `eliminated` nimmt zusätzlich Kandidaten heraus, die schon früher logisch ausgeschlossen wurden.
+ */
+export function createState(grid: Grid, eliminated?: readonly number[]): SolverState {
   const candidates = CELLS.map((c) =>
-    grid[c] ? 0 : PEERS[c].reduce((mask, p) => (grid[p] ? mask & ~bit(grid[p]) : mask), ALL),
+    grid[c] ? 0 : PEERS[c].reduce((mask, p) => (grid[p] ? mask & ~bit(grid[p]) : mask), ALL & ~(eliminated?.[c] ?? 0)),
   )
   return { values: [...grid], candidates }
 }
@@ -12,8 +15,8 @@ export function createState(grid: Grid): SolverState {
 /** Nächster logischer Schritt mit der einfachsten passenden Technik. */
 export function findNextStep(state: SolverState, techniques: readonly Technique[] = TECHNIQUES): Step | null {
   for (const technique of techniques) {
-    const step = technique.find(state)
-    if (step) return step
+    const { value } = technique.steps(state).next()
+    if (value) return value
   }
   return null
 }

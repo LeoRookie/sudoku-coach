@@ -1,5 +1,7 @@
 import { bit, CELLS, findConflicts, has, PEERS } from '../engine/board'
 import { isDifficulty, type Puzzle } from '../engine/generator'
+import { applyStep, createState } from '../engine/solver'
+import type { Step } from '../engine/techniques'
 
 interface Snapshot {
   values: number[]
@@ -16,6 +18,10 @@ export interface Game extends Snapshot, Puzzle {
   mistakes: number
   /** Ergebnis der letzten Prüfung auf Knopfdruck, null solange nicht geprüft */
   checked: number[] | null
+  /** Kandidaten je Zelle, die ein übernommener Hinweis schon ausgeschlossen hat (Bitmaske) */
+  eliminated: number[]
+  /** Angeforderte Hinweise */
+  hints: number
 }
 
 export type GameAction =
@@ -29,6 +35,8 @@ export type GameAction =
   | { type: 'undo' }
   | { type: 'redo' }
   | { type: 'check' }
+  | { type: 'count-hint' }
+  | { type: 'apply-hint'; step: Step }
 
 const HISTORY_LIMIT = 200
 
@@ -43,6 +51,8 @@ export function newGame(puzzle: Puzzle): Game {
     noteMode: false,
     mistakes: 0,
     checked: null,
+    eliminated: new Array<number>(81).fill(0),
+    hints: 0,
   }
 }
 
@@ -89,6 +99,26 @@ function enterDigit(game: Game, digit: number, cleanNotes: boolean): Game {
   return digit === game.solution[cell] ? next : { ...next, mistakes: game.mistakes + 1 }
 }
 
+/**
+ * Übernimmt einen Hinweis: Ziffern werden eingetragen, gestrichene Kandidaten gemerkt.
+ * Bei Streichungen zeigen die beteiligten Zellen danach ihre verbliebenen Kandidaten als Notizen.
+ */
+function applyHint(game: Game, step: Step): Game {
+  const state = createState(game.values, game.eliminated)
+  applyStep(state, step)
+  const notes = [...game.notes]
+  for (const { cell, digit } of step.placements) {
+    notes[cell] = 0
+    for (const p of PEERS[cell]) notes[p] &= ~bit(digit)
+  }
+  const eliminated = [...game.eliminated]
+  for (const { cell, digit } of step.eliminations) eliminated[cell] |= bit(digit)
+  if (step.eliminations.length > 0) {
+    for (const cell of [...step.cells, ...step.eliminations.map((e) => e.cell)]) notes[cell] = state.candidates[cell]
+  }
+  return { ...change(game, { values: state.values, notes }), eliminated }
+}
+
 export function gameReducer(game: Game | null, action: GameAction): Game | null {
   if (action.type === 'start') return newGame(action.puzzle)
   if (!game) return game
@@ -126,6 +156,10 @@ export function gameReducer(game: Game | null, action: GameAction): Game | null 
     }
     case 'check':
       return { ...game, checked: wrongCells(game) }
+    case 'count-hint':
+      return { ...game, hints: game.hints + 1 }
+    case 'apply-hint':
+      return applyHint(game, action.step)
   }
 }
 
@@ -152,6 +186,8 @@ export function restoreGame(data: unknown): Game | null {
     selected: Number.isInteger(g.selected) && g.selected >= 0 && g.selected < 81 ? g.selected : 0,
     noteMode: g.noteMode === true,
     mistakes: Number.isInteger(g.mistakes) && g.mistakes >= 0 ? g.mistakes : 0,
+    eliminated: isCellList(g.eliminated, 511) ? g.eliminated : new Array<number>(81).fill(0),
+    hints: Number.isInteger(g.hints) && g.hints >= 0 ? g.hints : 0,
   }
 }
 
