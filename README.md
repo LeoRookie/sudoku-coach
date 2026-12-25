@@ -7,6 +7,7 @@ Eine Sudoku-Webapp für klassisches 9x9. Sie läuft komplett im Browser, ohne Se
 - Spielbrett mit Notizen, Rückgängig/Wiederholen, Pause und Spielzeit
 - Fehlerprüfung sofort oder auf Knopfdruck
 - Einstellungen: Markierungen (Fehler, doppelte und gleiche Ziffern, Zeile/Spalte/Block) und Hilfen einzeln schaltbar
+- Optionaler Ziffernblock direkt am Feld für Ziffern und Notizen
 - Neue Rätsel entstehen auf dem Gerät und haben immer genau eine Lösung
 - Vier Schwierigkeitsgrade nach den benötigten Lösungstechniken
 - Der Spielstand bleibt im Browser gespeichert

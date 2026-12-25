@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
+import { useEffect, useReducer, useRef, useState } from 'react'
 import { DIGITS } from '../engine/board'
 import { DIFFICULTIES, difficultySpec, type Difficulty } from '../engine/generator'
 import { createPuzzle } from '../game/createPuzzle'
@@ -6,6 +6,7 @@ import { gameReducer, isFull, isSolved, restoreGame, visibleErrors, type GameAct
 import { loadSettings, SETTINGS, type Settings } from '../game/settings'
 import { load, save } from '../game/storage'
 import { Board } from './Board'
+import { CellPad } from './CellPad'
 import { Dialog } from './Dialog'
 import { Icon } from './icons'
 import { formatTime, useTimer } from './useTimer'
@@ -41,6 +42,7 @@ export function App() {
   const [paused, setPaused] = useState(false)
   const [creating, setCreating] = useState<Difficulty | null>(null)
   const [failed, setFailed] = useState(false)
+  const [padOpen, setPadOpen] = useState(false)
 
   const solved = game !== null && isSolved(game)
   const playing = game !== null && !solved && !paused && !creating && dialog === null
@@ -108,11 +110,33 @@ export function App() {
     }
   }, [selected])
 
-  const select = useCallback((cell: number) => dispatch({ type: 'select', cell }), [])
+  // Ziffernblock am Feld: Ein Tipp auf die schon ausgewählte, freie Zelle öffnet ihn, jeder andere Tipp schließt ihn.
+  const select = (cell: number) => {
+    const reopen = settings.cellPad && cell === game?.selected && !game.givens[cell] && !padOpen
+    setPadOpen(reopen)
+    dispatch({ type: 'select', cell })
+  }
+  const showPad = padOpen && playing && settings.cellPad && !game.givens[game.selected]
+  useEffect(() => {
+    if (!showPad) return
+    const close = (event: Event) => {
+      if (event instanceof KeyboardEvent ? event.key === 'Escape' : !(event.target as Element).closest('.cell-pad, .cell')) {
+        setPadOpen(false)
+      }
+    }
+    document.addEventListener('pointerdown', close)
+    document.addEventListener('keydown', close)
+    return () => {
+      document.removeEventListener('pointerdown', close)
+      document.removeEventListener('keydown', close)
+    }
+  }, [showPad])
+  useEffect(() => setPadOpen(false), [selected])
 
   const errors = game ? visibleErrors(game, settings) : new Set<number>()
   const toggle = (key: keyof Settings) => setSettings((s) => ({ ...s, [key]: !s[key] }))
   const remaining = (digit: number) => 9 - (game?.values.filter((v) => v === digit).length ?? 0)
+  const locked = new Set(settings.lockComplete ? DIGITS.filter((d) => remaining(d) <= 0) : [])
 
   let status = ''
   if (failed) status = 'Das Rätsel konnte nicht erstellt werden. Bitte versuche es noch einmal.'
@@ -154,13 +178,31 @@ export function App() {
 
         <div className="stage">
           {game && !paused && !creating ? (
-            <Board
-              game={game}
-              errors={errors}
-              highlightRegions={settings.highlightRegions}
-              highlightSame={settings.highlightSame}
-              onSelect={select}
-            />
+            <div className="board-wrap">
+              <Board
+                game={game}
+                errors={errors}
+                highlightRegions={settings.highlightRegions}
+                highlightSame={settings.highlightSame}
+                onSelect={select}
+              />
+              {showPad && (
+                <CellPad
+                  game={game}
+                  locked={locked}
+                  onDigit={(digit) => {
+                    dispatch({ type: 'digit', digit, cleanNotes })
+                    // Notizen sammelt man mehrere am Stück, eine Ziffer ist mit einem Tipp fertig.
+                    if (!game.noteMode) setPadOpen(false)
+                  }}
+                  onErase={() => {
+                    dispatch({ type: 'erase' })
+                    setPadOpen(false)
+                  }}
+                  onToggleNotes={() => dispatch({ type: 'toggle-notes' })}
+                />
+              )}
+            </div>
           ) : (
             <div className="board cover">
               {creating ? (
@@ -204,7 +246,7 @@ export function App() {
               <button
                 key={d}
                 type="button"
-                disabled={!playing || (settings.lockComplete && remaining(d) <= 0)}
+                disabled={!playing || locked.has(d)}
                 aria-label={`${d}, noch ${Math.max(0, remaining(d))} übrig`}
                 onClick={() => dispatch({ type: 'digit', digit: d, cleanNotes })}
               >

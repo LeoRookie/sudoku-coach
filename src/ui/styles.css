@@ -83,6 +83,23 @@ header { width: var(--board); margin: 0 auto; }
 .notes .hit { color: var(--own); font-weight: 700; }
 .selected .notes, .selected .notes .hit { color: inherit; }
 
+/* Ziffernblock am Feld: mittig über der Zelle, aber nie über den Brettrand hinaus */
+.board-wrap { position: relative; width: var(--board); }
+.cell-pad {
+  --w: 164px; --h: 216px;
+  position: absolute; z-index: 1; width: var(--w); height: var(--h);
+  left: clamp(0px, calc(var(--x) * 1% - var(--w) / 2), calc(100% - var(--w)));
+  top: clamp(0px, calc(var(--y) * 1% - var(--h) / 2), calc(100% - var(--h)));
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 6px;
+  background: var(--paper); border: 2px solid var(--frame); border-radius: 14px;
+  box-shadow: 0 8px 24px rgb(29 15 36 / 0.35);
+}
+.cell-pad button { min-height: 0; padding: 0; display: flex; align-items: center; justify-content: center; gap: 6px; background: light-dark(#ffd2b8, #4b3057); font-size: 24px; font-weight: 500; }
+.cell-pad .wide { grid-column: span 2; font-size: 14px; font-weight: 400; }
+.cell-pad svg { width: 20px; height: 20px; }
+.cell-pad [aria-pressed='true'] { background: var(--selected); color: var(--on-selected); }
+.cell-pad.pad-notes button:not(.wide, [aria-label]) { font-size: 18px; }
+
 /* Bedienung */
 .status { min-height: 28px; padding-top: 5px; font-size: 14px; text-align: center; }
 .tools { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }

@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest'
 import { digitsOf, parseGrid } from '../src/engine/board'
+import { loadSettings } from '../src/game/settings'
 import { gameReducer, isSolved, newGame, restoreGame, visibleErrors, type Game, type GameAction } from '../src/game/game'
 
 const givens = parseGrid('530070000600195000098000060800060003400803001700020006060000280000419005000080079')
@@ -64,4 +65,8 @@ test('Spielstand übersteht Speichern, Unlesbares wird verworfen', () => {
   for (const bad of [null, 'x', {}, { ...game, values: [1] }, { ...game, difficulty: 'xyz' }]) {
     expect(restoreGame(bad)).toBeNull()
   }
+})
+
+test('Einstellungen: Vorgaben ohne gespeicherte Werte', () => {
+  expect(loadSettings()).toMatchObject({ instantCheck: true, highlightSame: true, cellPad: false })
 })
