@@ -1,5 +1,7 @@
 import { bit, CELLS, findConflicts, has, PEERS } from '../engine/board'
 import { isDifficulty, type Puzzle } from '../engine/generator'
+import { applyStep, createState } from '../engine/solver'
+import type { Step } from '../engine/techniques'
 
 interface Snapshot {
   values: number[]
@@ -16,6 +18,10 @@ export interface Game extends Snapshot, Puzzle {
   mistakes: number
   /** Ergebnis der letzten Prüfung auf Knopfdruck, null solange nicht geprüft */
   checked: number[] | null
+  /** Kandidaten je Zelle, die ein übernommener Hinweis schon ausgeschlossen hat (Bitmaske) */
+  eliminated: number[]
+  /** Angeforderte Hinweise */
+  hints: number
 }
 
 export type GameAction =
@@ -23,12 +29,14 @@ export type GameAction =
   | { type: 'restart' }
   | { type: 'select'; cell: number }
   | { type: 'move'; rows: number; cols: number }
-  | { type: 'digit'; digit: number }
+  | { type: 'digit'; digit: number; cleanNotes: boolean }
   | { type: 'erase' }
   | { type: 'toggle-notes' }
   | { type: 'undo' }
   | { type: 'redo' }
   | { type: 'check' }
+  | { type: 'count-hint' }
+  | { type: 'apply-hint'; step: Step }
 
 const HISTORY_LIMIT = 200
 
@@ -43,6 +51,8 @@ export function newGame(puzzle: Puzzle): Game {
     noteMode: false,
     mistakes: 0,
     checked: null,
+    eliminated: new Array<number>(81).fill(0),
+    hints: 0,
   }
 }
 
@@ -51,12 +61,12 @@ export const isFull = (game: Game) => game.values.every((v) => v !== 0)
 export const wrongCells = (game: Game) => CELLS.filter((c) => game.values[c] !== 0 && game.values[c] !== game.solution[c])
 
 /**
- * Zu markierende Fehler: Doppelte Ziffern verstoßen sichtbar gegen die Regeln und werden immer gezeigt,
- * andere falsche Ziffern nur bei sofortiger Prüfung oder nach einer Prüfung auf Knopfdruck.
+ * Zu markierende Fehler: doppelte Ziffern (sichtbarer Regelverstoß) und Ziffern, die nicht zur Lösung
+ * passen. Letztere entweder sofort oder erst nach einer Prüfung auf Knopfdruck.
  */
-export function visibleErrors(game: Game, instantCheck: boolean): Set<number> {
-  const errors = findConflicts(game.values)
-  for (const c of instantCheck ? wrongCells(game) : (game.checked ?? [])) errors.add(c)
+export function visibleErrors(game: Game, show: { instantCheck: boolean; markDuplicates: boolean }): Set<number> {
+  const errors = show.markDuplicates ? findConflicts(game.values) : new Set<number>()
+  for (const c of show.instantCheck ? wrongCells(game) : (game.checked ?? [])) errors.add(c)
   return errors
 }
 
@@ -68,7 +78,7 @@ const change = (game: Game, next: Snapshot): Game => ({
   checked: null,
 })
 
-function enterDigit(game: Game, digit: number): Game {
+function enterDigit(game: Game, digit: number, cleanNotes: boolean): Game {
   const cell = game.selected
   if (game.givens[cell]) return game
   const values = [...game.values]
@@ -84,9 +94,29 @@ function enterDigit(game: Game, digit: number): Game {
   }
   values[cell] = digit
   notes[cell] = 0
-  for (const p of PEERS[cell]) if (has(notes[p], digit)) notes[p] &= ~bit(digit)
+  if (cleanNotes) for (const p of PEERS[cell]) if (has(notes[p], digit)) notes[p] &= ~bit(digit)
   const next = change(game, { values, notes })
   return digit === game.solution[cell] ? next : { ...next, mistakes: game.mistakes + 1 }
+}
+
+/**
+ * Übernimmt einen Hinweis: Ziffern werden eingetragen, gestrichene Kandidaten gemerkt.
+ * Bei Streichungen zeigen die beteiligten Zellen danach ihre verbliebenen Kandidaten als Notizen.
+ */
+function applyHint(game: Game, step: Step): Game {
+  const state = createState(game.values, game.eliminated)
+  applyStep(state, step)
+  const notes = [...game.notes]
+  for (const { cell, digit } of step.placements) {
+    notes[cell] = 0
+    for (const p of PEERS[cell]) notes[p] &= ~bit(digit)
+  }
+  const eliminated = [...game.eliminated]
+  for (const { cell, digit } of step.eliminations) eliminated[cell] |= bit(digit)
+  if (step.eliminations.length > 0) {
+    for (const cell of [...step.cells, ...step.eliminations.map((e) => e.cell)]) notes[cell] = state.candidates[cell]
+  }
+  return { ...change(game, { values: state.values, notes }), eliminated }
 }
 
 export function gameReducer(game: Game | null, action: GameAction): Game | null {
@@ -103,7 +133,7 @@ export function gameReducer(game: Game | null, action: GameAction): Game | null 
 
   switch (action.type) {
     case 'digit':
-      return enterDigit(game, action.digit)
+      return enterDigit(game, action.digit, action.cleanNotes)
     case 'erase': {
       const cell = game.selected
       if (game.givens[cell] || (!game.values[cell] && !game.notes[cell])) return game
@@ -126,6 +156,10 @@ export function gameReducer(game: Game | null, action: GameAction): Game | null 
     }
     case 'check':
       return { ...game, checked: wrongCells(game) }
+    case 'count-hint':
+      return { ...game, hints: game.hints + 1 }
+    case 'apply-hint':
+      return applyHint(game, action.step)
   }
 }
 
@@ -152,6 +186,8 @@ export function restoreGame(data: unknown): Game | null {
     selected: Number.isInteger(g.selected) && g.selected >= 0 && g.selected < 81 ? g.selected : 0,
     noteMode: g.noteMode === true,
     mistakes: Number.isInteger(g.mistakes) && g.mistakes >= 0 ? g.mistakes : 0,
+    eliminated: isCellList(g.eliminated, 511) ? g.eliminated : new Array<number>(81).fill(0),
+    hints: Number.isInteger(g.hints) && g.hints >= 0 ? g.hints : 0,
   }
 }
 

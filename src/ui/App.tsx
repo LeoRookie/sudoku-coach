@@ -1,12 +1,17 @@
-import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
+import { useEffect, useReducer, useRef, useState } from 'react'
+import { explain, findHint, highlightFor, regionHint, techniqueName } from '../coach/hints'
+import { LESSONS } from '../coach/lessons'
 import { DIGITS } from '../engine/board'
 import { DIFFICULTIES, difficultySpec, type Difficulty } from '../engine/generator'
 import { createPuzzle } from '../game/createPuzzle'
 import { gameReducer, isFull, isSolved, restoreGame, visibleErrors, type GameAction } from '../game/game'
+import { loadSettings, SETTINGS, type Settings } from '../game/settings'
 import { load, save } from '../game/storage'
-import { Board } from './Board'
+import { Board, Legend } from './Board'
+import { CellPad } from './CellPad'
 import { Dialog } from './Dialog'
 import { Icon } from './icons'
+import { Learn } from './Learn'
 import { formatTime, useTimer } from './useTimer'
 
 const ARROWS: Record<string, [rows: number, cols: number]> = {
@@ -16,7 +21,7 @@ const ARROWS: Record<string, [rows: number, cols: number]> = {
   ArrowRight: [0, 1],
 }
 
-function actionForKey(event: KeyboardEvent): GameAction | null {
+function actionForKey(event: KeyboardEvent, cleanNotes: boolean): GameAction | null {
   const key = event.key.toLowerCase()
   if (event.ctrlKey || event.metaKey) {
     if (key === 'z') return { type: event.shiftKey ? 'redo' : 'undo' }
@@ -26,7 +31,7 @@ function actionForKey(event: KeyboardEvent): GameAction | null {
   if (event.altKey) return null
   const arrow = ARROWS[event.key]
   if (arrow) return { type: 'move', rows: arrow[0], cols: arrow[1] }
-  if (/^[1-9]$/.test(key)) return { type: 'digit', digit: Number(key) }
+  if (/^[1-9]$/.test(key)) return { type: 'digit', digit: Number(key), cleanNotes }
   if (key === 'backspace' || key === 'delete' || key === '0') return { type: 'erase' }
   if (key === 'n') return { type: 'toggle-notes' }
   return null
@@ -34,14 +39,19 @@ function actionForKey(event: KeyboardEvent): GameAction | null {
 
 export function App() {
   const [game, dispatch] = useReducer(gameReducer, null, () => restoreGame(load('game')))
-  const [instantCheck, setInstantCheck] = useState(() => load('instant-check') !== false)
-  const [dialog, setDialog] = useState<'new' | 'solved' | null>(null)
+  const [settings, setSettings] = useState(loadSettings)
+  const { instantCheck, cleanNotes } = settings
+  const [dialog, setDialog] = useState<'new' | 'solved' | 'settings' | null>(null)
   const [paused, setPaused] = useState(false)
   const [creating, setCreating] = useState<Difficulty | null>(null)
   const [failed, setFailed] = useState(false)
+  const [padOpen, setPadOpen] = useState(false)
+  const [view, setView] = useState<'play' | 'learn'>('play')
+  /** 0 = kein Hinweis offen, 1 = Technik, 2 = Region, 3 = Lösung mit Begründung */
+  const [hintStage, setHintStage] = useState<0 | 1 | 2 | 3>(0)
 
   const solved = game !== null && isSolved(game)
-  const playing = game !== null && !solved && !paused && !creating && dialog === null
+  const playing = game !== null && !solved && !paused && !creating && dialog === null && view === 'play'
   const timer = useTimer(playing)
 
   const start = async (difficulty: Difficulty) => {
@@ -78,7 +88,7 @@ export function App() {
   useEffect(() => {
     if (game) save('game', game)
   }, [game])
-  useEffect(() => save('instant-check', instantCheck), [instantCheck])
+  useEffect(() => save('settings', settings), [settings])
 
   const wasSolved = useRef(solved)
   useEffect(() => {
@@ -89,14 +99,14 @@ export function App() {
   useEffect(() => {
     if (!playing) return
     const onKey = (event: KeyboardEvent) => {
-      const action = actionForKey(event)
+      const action = actionForKey(event, cleanNotes)
       if (!action) return
       event.preventDefault()
       dispatch(action)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [playing])
+  }, [playing, cleanNotes])
 
   // Tastatur-Fokus folgt der Auswahl, wenn er schon auf dem Brett liegt.
   const selected = game?.selected
@@ -106,10 +116,44 @@ export function App() {
     }
   }, [selected])
 
-  const select = useCallback((cell: number) => dispatch({ type: 'select', cell }), [])
+  // Ziffernblock am Feld: Ein Tipp auf die schon ausgewählte, freie Zelle öffnet ihn, jeder andere Tipp schließt ihn.
+  const select = (cell: number) => {
+    const reopen = settings.cellPad && cell === game?.selected && !game.givens[cell] && !padOpen
+    setPadOpen(reopen)
+    dispatch({ type: 'select', cell })
+  }
+  const showPad = padOpen && playing && settings.cellPad && !game.givens[game.selected]
+  useEffect(() => {
+    if (!showPad) return
+    const close = (event: Event) => {
+      if (event instanceof KeyboardEvent ? event.key === 'Escape' : !(event.target as Element).closest('.cell-pad, .cell')) {
+        setPadOpen(false)
+      }
+    }
+    document.addEventListener('pointerdown', close)
+    document.addEventListener('keydown', close)
+    return () => {
+      document.removeEventListener('pointerdown', close)
+      document.removeEventListener('keydown', close)
+    }
+  }, [showPad])
+  useEffect(() => setPadOpen(false), [selected])
 
-  const errors = game ? visibleErrors(game, instantCheck) : new Set<number>()
+  // Ein Hinweis gilt für genau einen Brettstand; jede Änderung der Ziffern schließt ihn.
+  const values = game?.values
+  useEffect(() => setHintStage(0), [values])
+  const hint = hintStage > 0 && playing ? findHint(game) : null
+  const highlight = hint?.kind === 'step' && hintStage >= 2 ? highlightFor(hint.step, hint.state, hintStage === 2 ? 2 : 3) : null
+  const openHint = () => {
+    setPadOpen(false)
+    setHintStage(1)
+    dispatch({ type: 'count-hint' })
+  }
+
+  const errors = hint?.kind === 'errors' ? new Set(hint.cells) : game ? visibleErrors(game, settings) : new Set<number>()
+  const toggle = (key: keyof Settings) => setSettings((s) => ({ ...s, [key]: !s[key] }))
   const remaining = (digit: number) => 9 - (game?.values.filter((v) => v === digit).length ?? 0)
+  const locked = new Set(settings.lockComplete ? DIGITS.filter((d) => remaining(d) <= 0) : [])
 
   let status = ''
   if (failed) status = 'Das Rätsel konnte nicht erstellt werden. Bitte versuche es noch einmal.'
@@ -124,13 +168,26 @@ export function App() {
     <main>
       <header>
         <h1>Sudoku-Coach</h1>
-        <button type="button" className="primary" disabled={creating !== null} onClick={() => setDialog('new')}>
-          Neues Spiel
+        <nav className="tabs" aria-label="Bereich">
+          <button type="button" aria-pressed={view === 'play'} onClick={() => setView('play')}>
+            Spielen
+          </button>
+          <button type="button" aria-pressed={view === 'learn'} onClick={() => setView('learn')}>
+            Lernen
+          </button>
+        </nav>
+        <button type="button" className="icon" aria-label="Einstellungen" onClick={() => setDialog('settings')}>
+          <Icon name="settings" />
         </button>
       </header>
 
-      <section className="play" aria-busy={creating !== null}>
+      {view === 'learn' && <Learn />}
+
+      <section className="play" hidden={view !== 'play'} aria-busy={creating !== null}>
         <div className="info">
+          <button type="button" className="primary" disabled={creating !== null} onClick={() => setDialog('new')}>
+            Neues Spiel
+          </button>
           <span>{game ? difficultySpec(game.difficulty).name : ''}</span>
           <button
             type="button"
@@ -146,7 +203,34 @@ export function App() {
 
         <div className="stage">
           {game && !paused && !creating ? (
-            <Board game={game} errors={errors} onSelect={select} />
+            <div className="board-wrap">
+              <Board
+                values={game.values}
+                givens={game.givens}
+                notes={game.notes}
+                selected={game.selected}
+                errors={errors}
+                highlight={highlight}
+                highlightRegions={settings.highlightRegions}
+                highlightSame={settings.highlightSame}
+                onSelect={select}
+              />
+              {showPad && (
+                <CellPad
+                  game={game}
+                  locked={locked}
+                  onDigit={(digit) => {
+                    dispatch({ type: 'digit', digit, cleanNotes })
+                    setPadOpen(false)
+                  }}
+                  onErase={() => {
+                    dispatch({ type: 'erase' })
+                    setPadOpen(false)
+                  }}
+                  onToggleNotes={() => dispatch({ type: 'toggle-notes' })}
+                />
+              )}
+            </div>
           ) : (
             <div className="board cover">
               {creating ? (
@@ -160,6 +244,44 @@ export function App() {
           )}
         </div>
 
+        {hint ? (
+          <div className="controls coach">
+            <h2>{hint.kind === 'step' ? techniqueName(hint.step) : 'Hinweis'}</h2>
+            {hint.kind === 'errors' && (
+              <p role="status">
+                {hint.cells.length === 1 ? 'Eine Ziffer auf dem Brett ist falsch.' : `${hint.cells.length} Ziffern auf dem Brett sind falsch.`}{' '}
+                Sie sind markiert. Korrigiere sie zuerst, sonst führt jeder Hinweis in die Irre.
+              </p>
+            )}
+            {hint.kind === 'none' && <p role="status">Für diesen Stand kenne ich keinen logischen Schritt mit den Techniken der App.</p>}
+            {hint.kind === 'step' && (
+              <>
+                <p role="status">
+                  {hintStage === 1 && `Der nächste Schritt gelingt mit dieser Technik: ${LESSONS[hint.step.technique].summary}`}
+                  {hintStage === 2 && regionHint(hint.step)}
+                  {hintStage === 3 && explain(hint.step)}
+                </p>
+                {highlight && hintStage === 3 && <Legend highlight={highlight} />}
+              </>
+            )}
+            <div className="coach-actions">
+              {hint.kind === 'step' && hintStage < 3 && (
+                <button type="button" className="primary" onClick={() => setHintStage(hintStage === 1 ? 2 : 3)}>
+                  Mehr zeigen
+                </button>
+              )}
+              {hint.kind === 'step' && hintStage === 3 && (
+                <button type="button" className="primary" onClick={() => dispatch({ type: 'apply-hint', step: hint.step })}>
+                  {hint.step.placements.length > 0 ? 'Ziffer eintragen' : 'Kandidaten streichen'}
+                </button>
+              )}
+              <button type="button" onClick={() => setHintStage(0)}>
+                Schließen
+              </button>
+              {hint.kind === 'step' && <span className="aside">Hinweis {hintStage} von 3</span>}
+            </div>
+          </div>
+        ) : (
         <div className="controls">
           <p className="status" role="status">{status}</p>
           <div className="tools">
@@ -184,34 +306,35 @@ export function App() {
               <Icon name="notes" />
               Notizen
             </button>
+            <button type="button" disabled={!playing} onClick={openHint}>
+              <Icon name="hint" />
+              Hinweis
+            </button>
           </div>
           <div className={game?.noteMode ? 'pad pad-notes' : 'pad'}>
             {DIGITS.map((d) => (
               <button
                 key={d}
                 type="button"
-                disabled={!playing || remaining(d) <= 0}
+                disabled={!playing || locked.has(d)}
                 aria-label={`${d}, noch ${Math.max(0, remaining(d))} übrig`}
-                onClick={() => dispatch({ type: 'digit', digit: d })}
+                onClick={() => dispatch({ type: 'digit', digit: d, cleanNotes })}
               >
                 {d}
                 <small>{Math.max(0, remaining(d))}</small>
               </button>
             ))}
           </div>
-          <div className="options">
-            <label>
-              <input type="checkbox" checked={instantCheck} onChange={(e) => setInstantCheck(e.target.checked)} />
-              Fehler sofort zeigen
-            </label>
-            {!instantCheck && (
+          {!instantCheck && (
+            <div className="options">
               <button type="button" disabled={!playing} onClick={() => dispatch({ type: 'check' })}>
                 <Icon name="check" />
                 Prüfen
               </button>
-            )}
-          </div>
+            </div>
+          )}
         </div>
+        )}
       </section>
 
       {dialog === 'new' && (
@@ -239,11 +362,31 @@ export function App() {
         </Dialog>
       )}
 
+      {dialog === 'settings' && (
+        <Dialog title="Einstellungen" onClose={() => setDialog(null)}>
+          <div className="settings">
+            {SETTINGS.map(({ key, name, description }) => (
+              <label key={key}>
+                <b>{name}</b>
+                <small>{description}</small>
+                <input id={`setting-${key}`} type="checkbox" role="switch" checked={settings[key]} onChange={() => toggle(key)} />
+              </label>
+            ))}
+          </div>
+          <div className="dialog-actions">
+            <button type="button" className="primary" onClick={() => setDialog(null)}>
+              Fertig
+            </button>
+          </div>
+        </Dialog>
+      )}
+
       {dialog === 'solved' && game && (
         <Dialog title="Gelöst!" onClose={() => setDialog(null)}>
           <p>
             {difficultySpec(game.difficulty).name}, Zeit {formatTime(timer.seconds)},{' '}
-            {game.mistakes === 0 ? 'ohne Fehler' : game.mistakes === 1 ? 'mit einem Fehler' : `mit ${game.mistakes} Fehlern`}.
+            {game.mistakes === 0 ? 'ohne Fehler' : game.mistakes === 1 ? 'mit einem Fehler' : `mit ${game.mistakes} Fehlern`},{' '}
+            {game.hints === 0 ? 'ohne Hinweis' : game.hints === 1 ? 'mit einem Hinweis' : `mit ${game.hints} Hinweisen`}.
           </p>
           <div className="dialog-actions">
             <button type="button" className="primary" onClick={() => setDialog('new')}>

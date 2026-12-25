@@ -20,7 +20,7 @@ export const DIFFICULTIES: readonly DifficultySpec[] = [
   { id: 'leicht', name: 'Leicht', description: 'Es genügt, Block für Block zu schauen.', level: 1, minClues: 36 },
   { id: 'mittel', name: 'Mittel', description: 'Auch Zeilen, Spalten und einzelne Zellen zählen.', level: 2, minClues: 28 },
   { id: 'schwer', name: 'Schwer', description: 'Notizen helfen: Kandidaten wirken über Blockgrenzen hinweg.', level: 3, minClues: 0 },
-  { id: 'experte', name: 'Experte', description: 'Verlangt Paare, Tripel oder Quartette in den Notizen.', level: 4, minClues: 0 },
+  { id: 'experte', name: 'Experte', description: 'Verlangt Paare, Drillinge oder Vierlinge in den Notizen.', level: 4, minClues: 0 },
 ]
 
 export const isDifficulty = (value: unknown): value is Difficulty => DIFFICULTIES.some((d) => d.id === value)

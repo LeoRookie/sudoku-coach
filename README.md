@@ -5,7 +5,11 @@ Eine Sudoku-Webapp für klassisches 9x9. Sie läuft komplett im Browser, ohne Se
 ## Funktionen
 
 - Spielbrett mit Notizen, Rückgängig/Wiederholen, Pause und Spielzeit
-- Fehlerprüfung sofort oder auf Knopfdruck; doppelte Ziffern werden immer markiert
+- Fehlerprüfung sofort oder auf Knopfdruck
+- Einstellungen: Markierungen (Fehler, doppelte und gleiche Ziffern, Zeile/Spalte/Block) und Hilfen einzeln schaltbar
+- Optionaler Ziffernblock direkt am Feld für Ziffern und Notizen
+- Gestufte Hinweise: erst die Technik, dann die Region, dann die Lösung mit Begründung und farbiger Darstellung
+- Lernbereich: je Technik eine Lektion mit Beispiel und Übungsrätseln, Fortschritt je Technik
 - Neue Rätsel entstehen auf dem Gerät und haben immer genau eine Lösung
 - Vier Schwierigkeitsgrade nach den benötigten Lösungstechniken
 - Der Spielstand bleibt im Browser gespeichert
@@ -19,7 +23,7 @@ Tastatur: Pfeiltasten, 1-9, Entf/Rücktaste, N für Notizen, Strg+Z und Strg+Y.
 | Leicht | Versteckter Single im Block |
 | Mittel | Versteckter Single in Zeile oder Spalte, Nackter Single |
 | Schwer | Zeigende Kandidaten, Block-Linien-Kandidaten |
-| Experte | Paare, Tripel, Nacktes Quartett |
+| Experte | Paare, Drillinge, Nackter Vierling |
 
 ## Entwicklung
 
@@ -33,8 +37,9 @@ npm run build   # Typprüfung und fertige App in dist/
 | Ordner | Inhalt |
 |---|---|
 | `src/engine` | Brett, Suche, Techniken, Solver, Generator (ohne Oberfläche nutzbar) |
+| `src/coach` | Hinweise, Begründungen, Lektionen, Übungsstellungen |
 | `src/game` | Spielregeln, Spielstand, Speicherung |
 | `src/ui` | Oberfläche (React) |
 
-Neue Techniken werden in `src/engine/techniques.ts` ergänzt. Jeder Lösungsschritt (`Step`) nennt Technik,
-Zellen, Ziffern und Regionen und ist damit die Grundlage für Hinweise und Übungsrätsel.
+Neue Techniken werden in `src/engine/techniques.ts` ergänzt, dazu eine Lektion in `src/coach/lessons.ts`,
+Texte in `src/coach/hints.ts` und Übungsstellungen in `src/coach/positions.ts`.

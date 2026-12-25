@@ -1,5 +1,5 @@
 /** Lokaler Speicher im Browser. Ist er gesperrt oder voll, läuft die App ohne Speichern weiter. */
-export type StorageKey = 'game' | 'seconds' | 'instant-check'
+export type StorageKey = 'game' | 'seconds' | 'instant-check' | 'settings' | 'progress'
 
 const PREFIX = 'sudoku-coach:'
 

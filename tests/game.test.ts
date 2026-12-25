@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest'
 import { digitsOf, parseGrid } from '../src/engine/board'
+import { loadSettings } from '../src/game/settings'
 import { gameReducer, isSolved, newGame, restoreGame, visibleErrors, type Game, type GameAction } from '../src/game/game'
 
 const givens = parseGrid('530070000600195000098000060800060003400803001700020006060000280000419005000080079')
@@ -7,7 +8,7 @@ const solution = parseGrid('5346789126721953481983425678597614234268537917139248
 const start = () => newGame({ givens, solution, difficulty: 'mittel' })
 const play = (game: Game, ...actions: GameAction[]) => actions.reduce((g, a) => gameReducer(g, a)!, game)
 const select = (cell: number): GameAction => ({ type: 'select', cell })
-const digit = (d: number): GameAction => ({ type: 'digit', digit: d })
+const digit = (d: number, cleanNotes = true): GameAction => ({ type: 'digit', digit: d, cleanNotes })
 const notes: GameAction = { type: 'toggle-notes' }
 
 test('Ziffer eintragen, erneut antippen entfernt sie, Vorgaben bleiben fest', () => {
@@ -28,18 +29,23 @@ test('Eintrag räumt passende Notizen in Zeile, Spalte und Block auf, Rückgäng
   expect(undone.values).toEqual(noted.values)
   expect(play(undone, { type: 'redo' }).values).toEqual(entered.values)
   expect(play(undone, digit(1)).future).toEqual([])
+  expect(digitsOf(play(noted, digit(4, false)).notes[3])).toEqual([4, 6])
 })
 
 test('Fehlerprüfung: Doppelte immer, andere Fehler nur sofort oder auf Knopfdruck', () => {
   const duplicate = play(start(), select(2), digit(5))
-  expect([...visibleErrors(duplicate, false)].sort()).toEqual([0, 2])
+  const quiet = { instantCheck: false, markDuplicates: true }
+  const instant = { instantCheck: true, markDuplicates: true }
+  expect([...visibleErrors(duplicate, quiet)].sort()).toEqual([0, 2])
+  expect(visibleErrors(duplicate, { instantCheck: false, markDuplicates: false }).size).toBe(0)
+  expect([...visibleErrors(duplicate, { instantCheck: true, markDuplicates: false })]).toEqual([2])
   // 1 in Zelle 2 verletzt keine Regel, passt aber nicht zur Lösung.
   const wrong = play(start(), select(2), digit(1))
   expect(wrong.mistakes).toBe(1)
-  expect(visibleErrors(wrong, false).size).toBe(0)
-  expect([...visibleErrors(wrong, true)]).toEqual([2])
+  expect(visibleErrors(wrong, quiet).size).toBe(0)
+  expect([...visibleErrors(wrong, instant)]).toEqual([2])
   const checked = play(wrong, { type: 'check' })
-  expect([...visibleErrors(checked, false)]).toEqual([2])
+  expect([...visibleErrors(checked, quiet)]).toEqual([2])
   expect(play(checked, { type: 'erase' }).checked).toBeNull()
 })
 
@@ -59,4 +65,8 @@ test('Spielstand übersteht Speichern, Unlesbares wird verworfen', () => {
   for (const bad of [null, 'x', {}, { ...game, values: [1] }, { ...game, difficulty: 'xyz' }]) {
     expect(restoreGame(bad)).toBeNull()
   }
+})
+
+test('Einstellungen: Vorgaben ohne gespeicherte Werte', () => {
+  expect(loadSettings()).toMatchObject({ instantCheck: true, highlightSame: true, cellPad: false })
 })
