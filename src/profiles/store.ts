@@ -1,0 +1,97 @@
+import { readLocal, writeLocal } from '../game/storage'
+
+export interface ProfileInfo {
+  /** Maschinell vergeben, z. B. P-7K3F */
+  id: string
+  name: string
+  /** Zeitpunkt der letzten Speicherung (ISO 8601) */
+  updatedAt: string
+}
+
+export type DataKey = 'game' | 'seconds' | 'settings' | 'progress'
+export const DATA_KEYS: readonly DataKey[] = ['game', 'seconds', 'settings', 'progress']
+/** Alles, was zu einem Profil gehört: laufendes Spiel, Spielzeit, Einstellungen, Lernfortschritt. */
+export type ProfileData = Partial<Record<DataKey, unknown>>
+
+export interface StoredProfile {
+  info: ProfileInfo
+  data: ProfileData
+}
+
+/** Fehler mit einem Text, der dem Nutzer gezeigt werden kann. */
+export class ProfileError extends Error {}
+export class NameTakenError extends ProfileError {
+  constructor() {
+    super('Diesen Namen gibt es schon. Wähle ihn aus der Liste oder nimm einen anderen.')
+  }
+}
+export class IdTakenError extends Error {}
+
+/**
+ * Ablage der Profile: die zentrale Tabelle auf dem Server oder, solange keiner eingerichtet ist,
+ * eine Tabelle in diesem Browser. Eine Zugangskontrolle gibt es nicht.
+ */
+export interface ProfileStore {
+  /** true: zentrale Tabelle, alle Nutzer der App sehen und wählen dieselben Profile */
+  readonly shared: boolean
+  list(): Promise<ProfileInfo[]>
+  /** Wirft NameTakenError oder IdTakenError, wenn Name oder ID schon vergeben sind. */
+  create(id: string, name: string, data: ProfileData): Promise<ProfileInfo>
+  read(id: string): Promise<StoredProfile | null>
+  /** `lastChance`: Die Seite wird gerade verlassen, die Anfrage muss das überleben. */
+  write(id: string, data: ProfileData, lastChance?: boolean): Promise<ProfileInfo>
+}
+
+export const NAME_MAX = 30
+
+/** Bereinigt eine Namenseingabe und prüft sie. */
+export function cleanName(input: string): string {
+  const name = input.trim().replace(/\s+/g, ' ')
+  if (!name) throw new ProfileError('Gib einen Namen ein.')
+  if (name.length > NAME_MAX) throw new ProfileError(`Der Name darf höchstens ${NAME_MAX} Zeichen haben.`)
+  return name
+}
+
+/** Ohne 0, O, 1 und I, damit sich eine ID gut ablesen lässt. */
+const ID_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+
+export function newProfileId(random: () => number = Math.random): string {
+  return `P-${Array.from({ length: 4 }, () => ID_CHARS[Math.floor(random() * ID_CHARS.length)]).join('')}`
+}
+
+/** Profile nur in diesem Browser; Ersatz, solange kein Server eingerichtet ist. */
+export class LocalStore implements ProfileStore {
+  readonly shared = false
+
+  private all(): Record<string, StoredProfile> {
+    const stored = readLocal('profiles')
+    return typeof stored === 'object' && stored !== null && !Array.isArray(stored) ? (stored as Record<string, StoredProfile>) : {}
+  }
+
+  async list() {
+    return Object.values(this.all())
+      .map((p) => p.info)
+      .sort((a, b) => a.name.localeCompare(b.name, 'de'))
+  }
+
+  async create(id: string, name: string, data: ProfileData) {
+    const all = this.all()
+    if (all[id]) throw new IdTakenError()
+    if (Object.values(all).some((p) => p.info.name.toLowerCase() === name.toLowerCase())) throw new NameTakenError()
+    const info = { id, name, updatedAt: new Date().toISOString() }
+    writeLocal('profiles', { ...all, [id]: { info, data } })
+    return info
+  }
+
+  async read(id: string) {
+    return this.all()[id] ?? null
+  }
+
+  async write(id: string, data: ProfileData) {
+    const all = this.all()
+    if (!all[id]) throw new Error('Profil nicht gefunden')
+    const info = { ...all[id].info, updatedAt: new Date().toISOString() }
+    writeLocal('profiles', { ...all, [id]: { info, data } })
+    return info
+  }
+}

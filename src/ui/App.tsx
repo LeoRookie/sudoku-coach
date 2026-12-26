@@ -6,12 +6,14 @@ import { DIFFICULTIES, difficultySpec, type Difficulty } from '../engine/generat
 import { createPuzzle } from '../game/createPuzzle'
 import { gameReducer, isFull, isSolved, restoreGame, visibleErrors, type GameAction } from '../game/game'
 import { loadSettings, SETTINGS, type Settings } from '../game/settings'
-import { load, save } from '../game/storage'
+import { load, save } from '../profiles/session'
+import type { ProfileInfo } from '../profiles/store'
 import { Board, Legend } from './Board'
 import { CellPad, useCellPadDismiss } from './CellPad'
 import { Dialog } from './Dialog'
 import { Icon } from './icons'
 import { Learn } from './Learn'
+import { initial, useSyncStatus } from './Profiles'
 import { formatTime, useTimer } from './useTimer'
 
 const ARROWS: Record<string, [rows: number, cols: number]> = {
@@ -37,7 +39,15 @@ function actionForKey(event: KeyboardEvent, cleanNotes: boolean): GameAction | n
   return null
 }
 
-export function App() {
+interface Props {
+  profile: ProfileInfo
+  /** Ein Fenster außerhalb der App ist offen; Spielzeit und Tastatur ruhen. */
+  suspended: boolean
+  onProfiles(): void
+}
+
+export function App({ profile, suspended, onProfiles }: Props) {
+  const offline = useSyncStatus() === 'offline'
   const [game, dispatch] = useReducer(gameReducer, null, () => restoreGame(load('game')))
   const [settings, setSettings] = useState(loadSettings)
   const { instantCheck, cleanNotes } = settings
@@ -51,7 +61,7 @@ export function App() {
   const [hintStage, setHintStage] = useState<0 | 1 | 2 | 3>(0)
 
   const solved = game !== null && isSolved(game)
-  const playing = game !== null && !solved && !paused && !creating && dialog === null && view === 'play'
+  const playing = game !== null && !solved && !paused && !creating && dialog === null && view === 'play' && !suspended
   const timer = useTimer(playing)
 
   const start = async (difficulty: Difficulty) => {
@@ -165,6 +175,14 @@ export function App() {
         </nav>
         <button type="button" className="icon" aria-label="Einstellungen" onClick={() => setDialog('settings')}>
           <Icon name="settings" />
+        </button>
+        <button
+          type="button"
+          className={offline ? 'avatar offline' : 'avatar'}
+          aria-label={`Profil ${profile.name}${offline ? ', nicht mit dem Server abgeglichen' : ''}. Profile öffnen`}
+          onClick={onProfiles}
+        >
+          {initial(profile.name)}
         </button>
       </header>
 
