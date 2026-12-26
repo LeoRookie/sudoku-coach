@@ -6,6 +6,7 @@ import { DIGITS } from '../engine/board'
 import { TECHNIQUE_BY_ID, TECHNIQUES, type Step, type TechniqueId } from '../engine/techniques'
 import { load, save } from '../game/storage'
 import { Board, Legend } from './Board'
+import { CellPad, useCellPadDismiss } from './CellPad'
 
 /** So viele selbst gelöste Übungen gelten als sicher beherrscht. */
 const GOAL = 5
@@ -25,7 +26,8 @@ function loadProgress(): Progress {
   )
 }
 
-export function Learn() {
+/** `cellPad`: Einstellung „Ziffernblock am Feld“, gilt auch für Übungen mit Zifferneingabe. */
+export function Learn({ cellPad }: { cellPad: boolean }) {
   const [open, setOpen] = useState<{ id: TechniqueId; practice: boolean } | null>(null)
   const [progress, setProgress] = useState(loadProgress)
   useEffect(() => save('progress', progress), [progress])
@@ -41,6 +43,7 @@ export function Learn() {
     <Practice
       key={open.id}
       id={open.id}
+      cellPad={cellPad}
       solved={progress[open.id] ?? 0}
       onSolved={() => setProgress((p) => ({ ...p, [open.id]: (p[open.id] ?? 0) + 1 }))}
       onBack={() => setOpen({ id: open.id, practice: false })}
@@ -121,12 +124,13 @@ function LessonView({ id, onBack, onPractice }: { id: TechniqueId; onBack(): voi
 
 interface PracticeProps {
   id: TechniqueId
+  cellPad: boolean
   solved: number
   onSolved(): void
   onBack(): void
 }
 
-function Practice({ id, solved, onSolved, onBack }: PracticeProps) {
+function Practice({ id, cellPad, solved, onSolved, onBack }: PracticeProps) {
   const technique = TECHNIQUE_BY_ID[id]
   const [first] = useState(() => Math.floor(Math.random() * positionCount(id)))
   const [round, setRound] = useState(0)
@@ -137,6 +141,9 @@ function Practice({ id, solved, onSolved, onBack }: PracticeProps) {
   const [message, setMessage] = useState('')
   const [result, setResult] = useState<{ step: Step; own: boolean } | null>(null)
   const placement = isPlacement(id)
+  const [padOpen, setPadOpen] = useState(false)
+  const showPad = padOpen && cellPad && placement && !result && selected !== null
+  useCellPadDismiss(showPad, () => setPadOpen(false))
 
   const finish = (step: Step, own: boolean) => {
     setResult({ step, own })
@@ -146,6 +153,7 @@ function Practice({ id, solved, onSolved, onBack }: PracticeProps) {
   const next = () => {
     setRound(round + 1)
     setSelected(null)
+    setPadOpen(false)
     setPicked(new Set())
     setTip(false)
     setMessage('')
@@ -154,13 +162,18 @@ function Practice({ id, solved, onSolved, onBack }: PracticeProps) {
   const select = (cell: number) => {
     if (result || exercise.values[cell]) return
     setMessage('')
-    if (placement) return setSelected(cell)
+    if (placement) {
+      // Wie im Spiel: Ein zweiter Tipp auf die ausgewählte Zelle öffnet den Ziffernblock am Feld.
+      setPadOpen(cellPad && cell === selected && !padOpen)
+      return setSelected(cell)
+    }
     const cells = new Set(picked)
     if (!cells.delete(cell)) cells.add(cell)
     setPicked(cells)
   }
   const enter = (digit: number) => {
     if (result) return
+    setPadOpen(false)
     if (selected === null) return setMessage('Tippe zuerst die Zelle an, in die die Ziffer gehört.')
     const answer = checkPlacement(exercise, selected, digit)
     if (answer === 'wrong') setMessage(`Die ${digit} passt hier nicht. Prüfe Zeile, Spalte und Block noch einmal.`)
@@ -195,15 +208,18 @@ function Practice({ id, solved, onSolved, onBack }: PracticeProps) {
         </span>
       </div>
       <div className="stage">
-        <Board
-          values={exercise.values}
-          givens={exercise.values}
-          notes={showsCandidates(id) ? exercise.state.candidates : NO_NOTES}
-          selected={selected}
-          picked={picked}
-          highlight={highlight}
-          onSelect={select}
-        />
+        <div className="board-wrap">
+          <Board
+            values={exercise.values}
+            givens={exercise.values}
+            notes={showsCandidates(id) ? exercise.state.candidates : NO_NOTES}
+            selected={selected}
+            picked={picked}
+            highlight={highlight}
+            onSelect={select}
+          />
+          {showPad && <CellPad cell={selected} onDigit={enter} />}
+        </div>
       </div>
       <div className="controls coach">
         <h2>{technique.name}</h2>

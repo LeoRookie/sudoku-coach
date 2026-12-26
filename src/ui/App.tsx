@@ -1,14 +1,14 @@
 import { useEffect, useReducer, useRef, useState } from 'react'
 import { explain, findHint, highlightFor, regionHint, techniqueName } from '../coach/hints'
 import { LESSONS } from '../coach/lessons'
-import { DIGITS } from '../engine/board'
+import { DIGITS, has } from '../engine/board'
 import { DIFFICULTIES, difficultySpec, type Difficulty } from '../engine/generator'
 import { createPuzzle } from '../game/createPuzzle'
 import { gameReducer, isFull, isSolved, restoreGame, visibleErrors, type GameAction } from '../game/game'
 import { loadSettings, SETTINGS, type Settings } from '../game/settings'
 import { load, save } from '../game/storage'
 import { Board, Legend } from './Board'
-import { CellPad } from './CellPad'
+import { CellPad, useCellPadDismiss } from './CellPad'
 import { Dialog } from './Dialog'
 import { Icon } from './icons'
 import { Learn } from './Learn'
@@ -123,20 +123,7 @@ export function App() {
     dispatch({ type: 'select', cell })
   }
   const showPad = padOpen && playing && settings.cellPad && !game.givens[game.selected]
-  useEffect(() => {
-    if (!showPad) return
-    const close = (event: Event) => {
-      if (event instanceof KeyboardEvent ? event.key === 'Escape' : !(event.target as Element).closest('.cell-pad, .cell')) {
-        setPadOpen(false)
-      }
-    }
-    document.addEventListener('pointerdown', close)
-    document.addEventListener('keydown', close)
-    return () => {
-      document.removeEventListener('pointerdown', close)
-      document.removeEventListener('keydown', close)
-    }
-  }, [showPad])
+  useCellPadDismiss(showPad, () => setPadOpen(false))
   useEffect(() => setPadOpen(false), [selected])
 
   // Ein Hinweis gilt für genau einen Brettstand; jede Änderung der Ziffern schließt ihn.
@@ -181,7 +168,7 @@ export function App() {
         </button>
       </header>
 
-      {view === 'learn' && <Learn />}
+      {view === 'learn' && <Learn cellPad={settings.cellPad} />}
 
       <section className="play" hidden={view !== 'play'} aria-busy={creating !== null}>
         <div className="info">
@@ -217,8 +204,10 @@ export function App() {
               />
               {showPad && (
                 <CellPad
-                  game={game}
+                  cell={game.selected}
                   locked={locked}
+                  active={(d) => (game.noteMode ? has(game.notes[game.selected], d) : game.values[game.selected] === d)}
+                  noteMode={game.noteMode}
                   onDigit={(digit) => {
                     dispatch({ type: 'digit', digit, cleanNotes })
                     setPadOpen(false)

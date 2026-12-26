@@ -106,6 +106,7 @@ header { width: var(--board); margin: 0 auto; }
   box-shadow: 0 8px 24px rgb(29 15 36 / 0.35);
 }
 .cell-pad button { min-height: 0; padding: 0; display: flex; align-items: center; justify-content: center; gap: 6px; background: light-dark(#ffd2b8, #4b3057); font-size: 24px; font-weight: 500; }
+.cell-pad.digits-only { --h: 162px; }
 .cell-pad .wide { grid-column: span 2; font-size: 14px; font-weight: 400; }
 .cell-pad svg { width: 20px; height: 20px; }
 .cell-pad [aria-pressed='true'] { background: var(--selected); color: var(--on-selected); }

@@ -25,6 +25,11 @@ Tastatur: Pfeiltasten, 1-9, Entf/Rücktaste, N für Notizen, Strg+Z und Strg+Y.
 | Schwer | Zeigende Kandidaten, Block-Linien-Kandidaten |
 | Experte | Paare, Drillinge, Nackter Vierling |
 
+## Veröffentlichung
+
+Jede Änderung auf `main` wird automatisch gebaut und unter https://leorookie.github.io/sudoku-coach/ bereitgestellt
+(Workflow `.github/workflows/deploy.yml`, GitHub Pages mit Quelle „GitHub Actions“).
+
 ## Entwicklung
 
 ```sh
