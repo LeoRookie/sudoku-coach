@@ -29,9 +29,20 @@ Tastatur: Pfeiltasten, 1-9, Entf/Rücktaste, N für Notizen, Strg+Z und Strg+Y.
 
 Beim ersten Start legt man ein Profil mit eindeutigem Namen an; die App vergibt dazu eine ID (z. B. `P-7K3F`).
 Spielstand, Spielzeit, Einstellungen und Lernfortschritt gehören zum Profil. Über das runde Kürzel oben rechts
-lässt sich das Profil wechseln oder ein weiteres anlegen. Die Profiltabelle liegt im Speicher des Browsers
-(`localStorage`), ohne Zugangskontrolle: Jeder, der die App in diesem Browser öffnet, kann jedes Profil auswählen.
-Auf anderen Geräten oder in anderen Browsern sind die Profile nicht sichtbar.
+lässt sich das Profil wechseln oder ein weiteres anlegen.
+
+Die Profile liegen in einer zentralen Tabelle `profiles` in einem Supabase-Projekt (Erprobung, ohne Zugangskontrolle:
+jeder Nutzer der App sieht alle Profile und kann jedes auswählen). Einrichtung:
+
+1. In Supabase ein Projekt anlegen und `server/profiles.sql` im SQL Editor ausführen.
+2. Adresse und öffentlichen Schlüssel (publishable key) in `.env.production` eintragen:
+   `VITE_SUPABASE_URL=https://xxxx.supabase.co` und `VITE_SUPABASE_KEY=sb_publishable_...`.
+   Der geheime Schlüssel (secret key) gehört nicht ins Repository.
+
+Fehlen die Werte, liegen die Profile ersatzweise in einer Tabelle im Browser (`localStorage`).
+Die App hält außerdem eine Kopie des aktiven Profils auf dem Gerät: Ohne Verbindung wird damit weitergespielt,
+Änderungen werden nachgereicht (roter Punkt am Kürzel). Öffnen zwei Geräte dasselbe Profil gleichzeitig,
+gilt der zuletzt gespeicherte Stand.
 
 ## Veröffentlichung
 
@@ -52,7 +63,8 @@ npm run build   # Typprüfung und fertige App in dist/
 | `src/engine` | Brett, Suche, Techniken, Solver, Generator (ohne Oberfläche nutzbar) |
 | `src/coach` | Hinweise, Begründungen, Lektionen, Übungsstellungen |
 | `src/game` | Spielregeln, Spielstand, Speicherung |
-| `src/profiles` | Profiltabelle, aktives Profil |
+| `src/profiles` | Profilablage (Server oder Browser), aktives Profil, Abgleich |
+| `server` | SQL für die Profiltabelle |
 | `src/ui` | Oberfläche (React) |
 
 Neue Techniken werden in `src/engine/techniques.ts` ergänzt, dazu eine Lektion in `src/coach/lessons.ts`,

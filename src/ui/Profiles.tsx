@@ -1,50 +1,83 @@
-import { useState, type FormEvent } from 'react'
-import { createProfile, openProfile } from '../profiles/session'
-import { listProfiles, NAME_MAX, ProfileError, type ProfileInfo } from '../profiles/store'
+import { useEffect, useState, useSyncExternalStore, type FormEvent } from 'react'
+import { createProfile, openProfile, profileStore, subscribeSync, syncStatus } from '../profiles/session'
+import { NAME_MAX, ProfileError, type ProfileInfo } from '../profiles/store'
 
 interface Props {
   active: ProfileInfo | null
   /** Führt den Wechsel aus; die App wird dafür kurz ausgehängt. */
-  onOpen(task: () => ProfileInfo): void
+  onOpen(task: () => Promise<ProfileInfo>): Promise<void>
 }
 
 export const initial = (name: string) => [...name][0]?.toUpperCase() ?? '?'
+export const useSyncStatus = () => useSyncExternalStore(subscribeSync, syncStatus)
+
+const NO_CONNECTION = 'Das hat nicht geklappt. Prüfe die Internetverbindung und versuche es noch einmal.'
 
 /** Profil auswählen oder neu anlegen. */
 export function Profiles({ active, onOpen }: Props) {
-  const [profiles, setProfiles] = useState(listProfiles)
+  const store = profileStore()
+  const [profiles, setProfiles] = useState<ProfileInfo[] | null>(null)
   const [name, setName] = useState('')
   const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const offline = useSyncStatus() === 'offline'
 
-  const run = (task: () => ProfileInfo) => {
+  const refresh = () => {
+    store
+      .list()
+      .then(setProfiles)
+      .catch(() => {
+        setProfiles([])
+        setError('Die Profile konnten nicht geladen werden. Prüfe die Internetverbindung.')
+      })
+  }
+  useEffect(refresh, [store])
+
+  const run = async (task: () => Promise<ProfileInfo>) => {
+    setBusy(true)
+    setError('')
     try {
-      onOpen(task)
+      await onOpen(task)
     } catch (problem) {
-      setError(problem instanceof ProfileError ? problem.message : 'Das hat nicht geklappt. Versuche es noch einmal.')
-      setProfiles(listProfiles())
+      setError(problem instanceof ProfileError ? problem.message : NO_CONNECTION)
+      refresh()
+    } finally {
+      setBusy(false)
     }
   }
   const create = (event: FormEvent) => {
     event.preventDefault()
-    run(() => createProfile(name))
+    void run(() => createProfile(name))
   }
 
   return (
     <div className="profiles">
       <p className="aside">
-        Die Profile liegen in einer Tabelle in diesem Browser. Jeder, der die App hier öffnet, kann jedes Profil auswählen.
+        {store.shared
+          ? 'Die Profile liegen in einer zentralen Tabelle auf dem Server. Jeder Nutzer der App sieht sie und kann jedes auswählen.'
+          : 'Es ist kein Server eingerichtet. Die Profile liegen in einer Tabelle in diesem Browser.'}
       </p>
-      {profiles.length === 0 ? (
-        <p>Noch gibt es kein Profil. Lege das erste an.</p>
+      {offline && <p className="aside">Der Server ist gerade nicht erreichbar. Änderungen bleiben auf diesem Gerät und werden nachgereicht.</p>}
+      {profiles === null ? (
+        <p role="status">Profile werden geladen …</p>
+      ) : profiles.length === 0 ? (
+        !error && <p>Noch gibt es kein Profil. Lege das erste an.</p>
       ) : (
         <ul>
           {profiles.map((profile) => (
             <li key={profile.id}>
-              <button type="button" className="profile" disabled={profile.id === active?.id} onClick={() => run(() => openProfile(profile.id))}>
+              <button
+                type="button"
+                className="profile"
+                disabled={busy || profile.id === active?.id}
+                onClick={() => void run(() => openProfile(profile.id))}
+              >
                 <span className="avatar">{initial(profile.name)}</span>
                 <b>{profile.name}</b>
                 <small>{profile.id}</small>
-                {profile.id === active?.id && <span className="when">aktiv</span>}
+                <span className="when">
+                  {profile.id === active?.id ? 'aktiv' : new Date(profile.updatedAt).toLocaleDateString('de-DE')}
+                </span>
               </button>
             </li>
           ))}
@@ -61,7 +94,7 @@ export function Profiles({ active, onOpen }: Props) {
             autoComplete="off"
             onChange={(event) => setName(event.target.value)}
           />
-          <button type="submit" className="primary">
+          <button type="submit" className="primary" disabled={busy}>
             Anlegen
           </button>
         </div>

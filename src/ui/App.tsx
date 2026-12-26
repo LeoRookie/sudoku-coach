@@ -13,7 +13,7 @@ import { CellPad, useCellPadDismiss } from './CellPad'
 import { Dialog } from './Dialog'
 import { Icon } from './icons'
 import { Learn } from './Learn'
-import { initial } from './Profiles'
+import { initial, useSyncStatus } from './Profiles'
 import { formatTime, useTimer } from './useTimer'
 
 const ARROWS: Record<string, [rows: number, cols: number]> = {
@@ -47,6 +47,7 @@ interface Props {
 }
 
 export function App({ profile, suspended, onProfiles }: Props) {
+  const offline = useSyncStatus() === 'offline'
   const [game, dispatch] = useReducer(gameReducer, null, () => restoreGame(load('game')))
   const [settings, setSettings] = useState(loadSettings)
   const { instantCheck, cleanNotes } = settings
@@ -177,8 +178,8 @@ export function App({ profile, suspended, onProfiles }: Props) {
         </button>
         <button
           type="button"
-          className="avatar"
-          aria-label={`Profil ${profile.name}. Profile öffnen`}
+          className={offline ? 'avatar offline' : 'avatar'}
+          aria-label={`Profil ${profile.name}${offline ? ', nicht mit dem Server abgeglichen' : ''}. Profile öffnen`}
           onClick={onProfiles}
         >
           {initial(profile.name)}
