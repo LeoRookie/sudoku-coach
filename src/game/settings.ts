@@ -1,4 +1,4 @@
-import { load } from './storage'
+import { load } from '../profiles/session'
 
 export interface Settings {
   instantCheck: boolean
@@ -24,11 +24,9 @@ export const SETTINGS: readonly { key: keyof Settings; name: string; description
 export function loadSettings(): Settings {
   const stored = load('settings')
   const values: Partial<Record<string, unknown>> = typeof stored === 'object' && stored !== null ? stored : {}
-  // Früher gab es nur diese eine Option unter eigenem Schlüssel.
-  const legacy: Partial<Record<string, unknown>> = load('instant-check') === false ? { instantCheck: false } : {}
   return Object.fromEntries(
     SETTINGS.map((setting) => {
-      const value = values[setting.key] ?? legacy[setting.key]
+      const value = values[setting.key]
       return [setting.key, typeof value === 'boolean' ? value : setting.default]
     }),
   ) as unknown as Settings

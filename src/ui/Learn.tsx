@@ -4,7 +4,7 @@ import { LESSONS, LEVEL_TITLES } from '../coach/lessons'
 import { checkCells, checkPlacement, createExercise, isPlacement, positionCount, showsCandidates } from '../coach/practice'
 import { DIGITS } from '../engine/board'
 import { TECHNIQUE_BY_ID, TECHNIQUES, type Step, type TechniqueId } from '../engine/techniques'
-import { load, save } from '../game/storage'
+import { load, save } from '../profiles/session'
 import { Board, Legend } from './Board'
 import { CellPad, useCellPadDismiss } from './CellPad'
 
@@ -189,6 +189,8 @@ function Practice({ id, cellPad, solved, onSolved, onBack }: PracticeProps) {
   useEffect(() => {
     if (!placement) return
     const onKey = (event: KeyboardEvent) => {
+      // Tippen in einem Fenster (z. B. Profilname) gehört nicht zur Übung.
+      if (event.target instanceof Element && event.target.closest('dialog')) return
       if (/^[1-9]$/.test(event.key) && !event.ctrlKey && !event.metaKey && !event.altKey) enter(Number(event.key))
     }
     window.addEventListener('keydown', onKey)

@@ -25,6 +25,14 @@ Tastatur: Pfeiltasten, 1-9, Entf/Rücktaste, N für Notizen, Strg+Z und Strg+Y.
 | Schwer | Zeigende Kandidaten, Block-Linien-Kandidaten |
 | Experte | Paare, Drillinge, Nackter Vierling |
 
+## Profile
+
+Beim ersten Start legt man ein Profil mit eindeutigem Namen an; die App vergibt dazu eine ID (z. B. `P-7K3F`).
+Spielstand, Spielzeit, Einstellungen und Lernfortschritt gehören zum Profil. Über das runde Kürzel oben rechts
+lässt sich das Profil wechseln oder ein weiteres anlegen. Die Profiltabelle liegt im Speicher des Browsers
+(`localStorage`), ohne Zugangskontrolle: Jeder, der die App in diesem Browser öffnet, kann jedes Profil auswählen.
+Auf anderen Geräten oder in anderen Browsern sind die Profile nicht sichtbar.
+
 ## Veröffentlichung
 
 Jede Änderung auf `main` wird automatisch gebaut und unter https://leorookie.github.io/sudoku-coach/ bereitgestellt
@@ -44,6 +52,7 @@ npm run build   # Typprüfung und fertige App in dist/
 | `src/engine` | Brett, Suche, Techniken, Solver, Generator (ohne Oberfläche nutzbar) |
 | `src/coach` | Hinweise, Begründungen, Lektionen, Übungsstellungen |
 | `src/game` | Spielregeln, Spielstand, Speicherung |
+| `src/profiles` | Profiltabelle, aktives Profil |
 | `src/ui` | Oberfläche (React) |
 
 Neue Techniken werden in `src/engine/techniques.ts` ergänzt, dazu eine Lektion in `src/coach/lessons.ts`,

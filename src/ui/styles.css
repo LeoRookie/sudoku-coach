@@ -49,7 +49,7 @@ header { gap: 6px; }
 .tabs [aria-pressed='true'] { background: var(--ink); color: var(--ground); }
 h1, button { white-space: nowrap; }
 .lesson-item, .levels button { white-space: normal; }
-@media (max-width: 379px) { h1 { display: none; } .tabs { margin-right: auto; } }
+@media (max-width: 439px) { main:has(.tabs) h1 { display: none; } .tabs { margin-right: auto; } }
 
 .play { width: var(--board); margin: 0 auto; }
 header { width: var(--board); margin: 0 auto; }
@@ -168,6 +168,22 @@ header { width: var(--board); margin: 0 auto; }
 .pad-notes button { font-size: 19px; box-shadow: inset 0 0 0 2px var(--selected); }
 .options { display: flex; margin-top: 8px; justify-content: flex-end; }
 .options button { display: flex; align-items: center; gap: 8px; background: var(--key); }
+
+/* Profile */
+.avatar { flex: none; display: grid; place-items: center; width: 40px; height: 40px; min-height: 0; padding: 0; border-radius: 50%; background: var(--ink); color: var(--ground); font-weight: 600; }
+.profiles { display: grid; gap: 12px; }
+.profiles ul { display: grid; gap: 6px; max-height: 40dvh; overflow-y: auto; }
+.profile { width: 100%; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0 12px; align-items: center; padding: 8px 12px; text-align: left; white-space: normal; background: var(--peer); }
+.profile:disabled { opacity: 1; box-shadow: inset 0 0 0 2px var(--selected); }
+.profile .avatar { grid-row: 1 / 3; }
+.profile b { font-weight: 600; overflow-wrap: anywhere; }
+.profile small { grid-area: 2 / 2; font-size: 13px; color: var(--note); }
+.profile .when { grid-area: 1 / 3 / 3 / 4; font-size: 13px; }
+.profiles label { display: block; font-weight: 600; margin-bottom: 6px; }
+.profiles form div { display: flex; gap: 8px; }
+.profiles input { flex: 1; min-height: 44px; padding: 0 12px; font: inherit; font-size: 16px; color: var(--ink); background: var(--paper-alt); border: 2px solid var(--line); border-radius: 10px; }
+.profiles .feedback { min-height: 0; color: var(--error); }
+.profiles .feedback:empty { display: none; }
 
 /* Fenster */
 dialog { width: min(440px, 100vw - 24px); padding: 0; border: 0; border-radius: 16px; background: var(--paper); color: var(--ink); }

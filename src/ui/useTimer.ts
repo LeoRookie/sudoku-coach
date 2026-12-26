@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { load, save } from '../game/storage'
+import { load, save } from '../profiles/session'
 
 const readSeconds = () => {
   const stored = load('seconds')
