@@ -60,14 +60,19 @@ main {
   padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
 }
 header { display: flex; justify-content: space-between; align-items: center; }
-h1 { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; margin-right: auto; }
+h1 { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
+/* Umschalter für den Kindermodus, direkt neben dem Titel */
+.kids-toggle { display: flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 12px 0 9px; margin-right: auto; border-radius: 20px; background: var(--key); font-size: 15px; }
+.kids-toggle[aria-pressed='true'] { background: var(--selected); color: var(--on-selected); }
 header { gap: 6px; }
 .tabs { display: flex; padding: 3px; border-radius: 12px; background: var(--key); }
 .tabs button { min-height: 38px; padding: 0 12px; border-radius: 9px; font-size: 15px; }
 .tabs [aria-pressed='true'] { background: var(--ink); color: var(--ground); }
 h1, button { white-space: nowrap; }
 .lesson-item, .levels button { white-space: normal; }
-@media (max-width: 439px) { header:has(.tabs) h1 { display: none; } header .tabs { margin-right: auto; } }
+/* Schmale Fenster: Neben den Reitern ist kein Platz für den Titel, in sehr schmalen zeigt der Umschalter nur sein Zeichen. */
+@media (max-width: 439px) { header:has(.tabs) h1 { display: none; } header:has(.tabs) .kids-toggle { margin-right: 0; } header .tabs { margin-right: auto; } }
+@media (max-width: 383px) { header:has(.tabs) .kids-toggle span { display: none; } header:has(.tabs) .kids-toggle { padding: 0 9px; } }
 
 .play { width: var(--board); margin: 0 auto; }
 header { width: var(--board); margin: 0 auto; }

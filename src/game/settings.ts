@@ -15,11 +15,10 @@ export interface Settings {
   theme: Theme | null
 }
 
-/** Die Einstellungen, die sich ein- und ausschalten lassen. */
-export type SwitchKey = Exclude<keyof Settings, 'theme'>
+/** Die Schalter im Einstellungsfenster. Der Kindermodus hat einen eigenen Umschalter im Kopf der App. */
+export type SwitchKey = Exclude<keyof Settings, 'theme' | 'kidsMode'>
 
 export const SETTINGS: readonly { key: SwitchKey; name: string; description: string; default: boolean }[] = [
-  { key: 'kidsMode', name: 'Kindermodus', description: 'Kleine Bretter (4x4 und 6x6) mit großen Feldern und einfacher Hilfe, ohne Uhr und Fehlerzähler.', default: false },
   { key: 'instantCheck', name: 'Fehler sofort zeigen', description: 'Markiert jede Ziffer, die nicht zur Lösung passt. Ohne diese Option prüfst du auf Knopfdruck.', default: true },
   { key: 'markDuplicates', name: 'Doppelte Ziffern markieren', description: 'Markiert Ziffern, die in Zeile, Spalte oder Block zweimal stehen.', default: true },
   { key: 'highlightRegions', name: 'Zeile, Spalte und Block hervorheben', description: 'Hebt die Bereiche der ausgewählten Zelle hervor.', default: true },
@@ -39,5 +38,5 @@ export function loadSettings(): Settings {
       return [setting.key, typeof value === 'boolean' ? value : setting.default]
     }),
   ) as Record<SwitchKey, boolean>
-  return { ...switches, theme: isTheme(values.theme) ? values.theme : null }
+  return { ...switches, theme: isTheme(values.theme) ? values.theme : null, kidsMode: values.kidsMode === true }
 }
