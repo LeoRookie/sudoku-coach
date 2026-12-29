@@ -25,7 +25,7 @@ export const SETTINGS: readonly { key: SwitchKey; name: string; description: str
   { key: 'highlightSame', name: 'Gleiche Ziffern hervorheben', description: 'Hebt alle Zellen und Notizen mit der Ziffer der ausgewählten Zelle hervor.', default: true },
   { key: 'lockComplete', name: 'Vollständige Ziffern sperren', description: 'Sperrt eine Zifferntaste, sobald die Ziffer neunmal auf dem Brett steht.', default: true },
   { key: 'cleanNotes', name: 'Notizen automatisch aufräumen', description: 'Entfernt eine eingetragene Ziffer aus den Notizen in Zeile, Spalte und Block.', default: true },
-  { key: 'cellPad', name: 'Ziffernblock am Feld', description: 'Ein zweiter Tipp auf die ausgewählte Zelle öffnet dort einen Ziffernblock für Ziffern und Notizen.', default: false },
+  { key: 'cellPad', name: 'Ziffernblock am Feld', description: 'Ein zweiter Tipp auf die ausgewählte Zelle öffnet dort einen Ziffernblock für Ziffern und Notizen.', default: true },
 ]
 
 /** Gespeicherte Werte überschreiben die Vorgaben, Unbekanntes wird ignoriert. */

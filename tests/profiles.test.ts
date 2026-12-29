@@ -268,10 +268,10 @@ describe('Sitzung', () => {
   test('Einstellungen samt Farbschema gehören zum Profil, Unbekanntes fällt auf die Vorgabe zurück', async () => {
     resetSession(new LocalStore())
     const leo = await createProfile('Leo')
-    save('settings', { theme: 'beige', cellPad: true, instantCheck: 'ja' })
-    expect(loadSettings()).toMatchObject({ theme: 'beige', cellPad: true, instantCheck: true })
+    save('settings', { theme: 'beige', cellPad: false, instantCheck: 'ja' })
+    expect(loadSettings()).toMatchObject({ theme: 'beige', cellPad: false, instantCheck: true })
     await createProfile('Mia')
-    expect(loadSettings()).toMatchObject({ theme: null, cellPad: false })
+    expect(loadSettings()).toMatchObject({ theme: null, cellPad: true })
     save('settings', { theme: 'neon' })
     expect(loadSettings().theme).toBeNull()
     await openProfile(leo.id)

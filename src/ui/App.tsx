@@ -169,27 +169,6 @@ export function App({ profile, suspended, onProfiles }: Props) {
     <main>
       <header>
         <h1>Sudoku-Coach</h1>
-        <button
-          type="button"
-          className="kids-toggle"
-          aria-pressed={kidsMode}
-          aria-label="Kindermodus"
-          title="Kindermodus: kleine Bretter 4x4 und 6x6"
-          onClick={() => setSettings((s) => ({ ...s, kidsMode: !s.kidsMode }))}
-        >
-          <Icon name="kids" />
-          <span>Kinder</span>
-        </button>
-        {!kidsMode && (
-          <nav className="tabs" aria-label="Bereich">
-            <button type="button" aria-pressed={view === 'play'} onClick={() => setView('play')}>
-              Spielen
-            </button>
-            <button type="button" aria-pressed={view === 'learn'} onClick={() => setView('learn')}>
-              Lernen
-            </button>
-          </nav>
-        )}
         <button type="button" className="icon" aria-label="Einstellungen" onClick={() => setDialog('settings')}>
           <Icon name="settings" />
         </button>
@@ -202,6 +181,29 @@ export function App({ profile, suspended, onProfiles }: Props) {
           {initial(profile.name)}
         </button>
       </header>
+      <nav className="modes" aria-label="Bereich">
+        {!kidsMode && (
+          <div className="tabs">
+            <button type="button" aria-pressed={view === 'play'} onClick={() => setView('play')}>
+              Spielen
+            </button>
+            <button type="button" aria-pressed={view === 'learn'} onClick={() => setView('learn')}>
+              Lernen
+            </button>
+          </div>
+        )}
+        <button
+          type="button"
+          className="kids-toggle"
+          aria-pressed={kidsMode}
+          aria-label="Kindermodus"
+          title="Kindermodus: kleine Bretter 4x4 und 6x6"
+          onClick={() => setSettings((s) => ({ ...s, kidsMode: !s.kidsMode }))}
+        >
+          <Icon name="kids" />
+          <span>Kinder</span>
+        </button>
+      </nav>
 
       {kidsMode && <Kids active={dialog === null && !suspended} />}
       {!kidsMode && view === 'learn' && <Learn cellPad={settings.cellPad} />}

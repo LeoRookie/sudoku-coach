@@ -55,24 +55,22 @@ button.primary { background: var(--ink); color: var(--ground); font-weight: 500;
 svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
 main {
-  --board: max(280px, min(100vw - 24px, 100dvh - 330px, 620px));
+  --board: max(280px, min(100vw - 24px, 100dvh - 380px, 620px));
   width: fit-content; margin: 0 auto;
   padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
 }
 header { display: flex; justify-content: space-between; align-items: center; }
-h1 { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
-/* Umschalter für den Kindermodus, direkt neben dem Titel */
-.kids-toggle { display: flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 12px 0 9px; margin-right: auto; border-radius: 20px; background: var(--key); font-size: 15px; }
-.kids-toggle[aria-pressed='true'] { background: var(--selected); color: var(--on-selected); }
+h1 { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; margin-right: auto; }
 header { gap: 6px; }
+/* Zweite Zeile unter dem Titel: Bereiche und der Umschalter für den Kindermodus */
+.modes { display: flex; align-items: center; gap: 8px; width: var(--board); margin: 4px auto 0; }
 .tabs { display: flex; padding: 3px; border-radius: 12px; background: var(--key); }
 .tabs button { min-height: 38px; padding: 0 12px; border-radius: 9px; font-size: 15px; }
 .tabs [aria-pressed='true'] { background: var(--ink); color: var(--ground); }
+.kids-toggle { display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px 0 10px; margin-left: auto; border-radius: 12px; background: var(--key); font-size: 15px; }
+.kids-toggle[aria-pressed='true'] { background: var(--selected); color: var(--on-selected); }
 h1, button { white-space: nowrap; }
 .lesson-item, .levels button { white-space: normal; }
-/* Schmale Fenster: Neben den Reitern ist kein Platz für den Titel, in sehr schmalen zeigt der Umschalter nur sein Zeichen. */
-@media (max-width: 439px) { header:has(.tabs) h1 { display: none; } header:has(.tabs) .kids-toggle { margin-right: 0; } header .tabs { margin-right: auto; } }
-@media (max-width: 383px) { header:has(.tabs) .kids-toggle span { display: none; } header:has(.tabs) .kids-toggle { padding: 0 9px; } }
 
 .play { width: var(--board); margin: 0 auto; }
 header { width: var(--board); margin: 0 auto; }
@@ -188,8 +186,8 @@ header { width: var(--board); margin: 0 auto; }
 .options button { display: flex; align-items: center; gap: 8px; background: var(--key); }
 
 /* Kindermodus: kleine Bretter, große Felder */
-main:has(.kids) { --kboard: max(260px, min(100vw - 24px, 100dvh - 350px, 520px)); }
-main:has(.kids) header, .kids { width: var(--kboard); margin: 0 auto; }
+main:has(.kids) { --kboard: max(260px, min(100vw - 24px, 100dvh - 400px, 520px)); }
+main:has(.kids) header, main:has(.kids) .modes, .kids { width: var(--kboard); margin-left: auto; margin-right: auto; }
 .kids { display: grid; gap: 12px; padding-top: 8px; }
 .kids-choice { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .kids-choice .tabs button { min-height: 44px; padding: 0 9px; font-size: 15px; }
@@ -283,8 +281,8 @@ button.icon { padding: 0; width: 44px; display: grid; place-items: center; }
 
 /* Breite Fenster: Bedienung neben dem Brett */
 @media (min-width: 760px) and (min-aspect-ratio: 1/1) {
-  main { --board: max(300px, min(100vw - 340px, 100dvh - 130px, 680px)); }
-  header, .play { width: calc(var(--board) + 292px); }
+  main { --board: max(300px, min(100vw - 340px, 100dvh - 180px, 680px)); }
+  header, .modes, .play { width: calc(var(--board) + 292px); }
   .play { display: grid; grid-template: auto 1fr / var(--board) 260px; column-gap: 32px; }
   .info { grid-column: 2; }
   .stage { grid-area: 1 / 1 / 3 / 2; }
