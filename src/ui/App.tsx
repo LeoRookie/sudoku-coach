@@ -207,7 +207,7 @@ export function App({ profile, suspended, onProfiles, onAdmin }: Props) {
         </button>
       </nav>
 
-      {kidsMode && <Kids active={dialog === null && !suspended} />}
+      {kidsMode && <Kids active={dialog === null && !suspended} cellPad={settings.cellPad} />}
       {!kidsMode && view === 'learn' && <Learn cellPad={settings.cellPad} />}
 
       <section className="play" hidden={kidsMode || view !== 'play'} aria-busy={creating !== null}>

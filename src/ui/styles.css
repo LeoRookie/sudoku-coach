@@ -132,6 +132,13 @@ header { width: var(--board); margin: 0 auto; }
 .cell-pad svg { width: 20px; height: 20px; }
 .cell-pad [aria-pressed='true'] { background: var(--selected); color: var(--on-selected); }
 .cell-pad.pad-notes button:not(.wide, [aria-label]) { font-size: 18px; }
+/* Kindermodus: wenige, große Tasten, das Löschen als breite Taste darunter */
+.kboard-wrap { position: relative; }
+.cell-pad.pad-small { --h: 200px; }
+.cell-pad.pad-small button { font-size: 30px; font-weight: 600; }
+.cell-pad.pad-small .erase { grid-column: 1 / -1; }
+.cell-pad.pad-4 { --w: 148px; grid-template-columns: repeat(2, 1fr); }
+.cell-pad.pad-6 { --w: 212px; }
 
 /* Farbige Darstellung eines Lösungsschritts: Zeile, Spalte und Block je in eigener Farbe (--t-row, --t-col, --t-box), Überlagerungen mischen sich */
 .tint {

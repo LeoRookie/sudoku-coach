@@ -1,5 +1,6 @@
 import { useEffect, useState, type CSSProperties } from 'react'
 import { load, save } from '../profiles/session'
+import { CellPad, useCellPadDismiss } from '../ui/CellPad'
 import { Icon } from '../ui/icons'
 import { clashes, findStep, generateKidsPuzzle, isLevel, isSize, SHAPES, sharedUnit, type KidsPuzzle, type Level, type Size, type Step, type Unit } from './engine'
 
@@ -35,10 +36,12 @@ const PRAISE = ['Super, geschafft!', 'Toll gemacht!', 'Klasse, alles richtig!', 
 interface Props {
   /** false, solange ein Fenster offen ist: Die Tastatur gehört dann nicht dem Brett. */
   active: boolean
+  /** Einstellung „Ziffernblock am Feld“: Ein zweiter Tipp auf das ausgewählte Feld öffnet dort die Zahlen. */
+  cellPad: boolean
 }
 
 /** Kindermodus: kleine Bretter, große Felder, keine Uhr, kein Fehlerzähler, Hilfe in einfachen Worten. */
-export function Kids({ active }: Props) {
+export function Kids({ active, cellPad }: Props) {
   const [state, setState] = useState<KidsState>(() => restoreKids(load('kids')) ?? fresh(4, 1, 0))
   const { puzzle, values, solved } = state
   const { size, level, givens, solution } = puzzle
@@ -59,6 +62,15 @@ export function Kids({ active }: Props) {
   /** Wie oft eine Zahl schon richtig auf dem Brett steht; ist sie vollständig, wird ihre Taste gesperrt. */
   const placed = (digit: number) => values.filter((d, i) => d === digit && d === solution[i]).length
 
+  const [padOpen, setPadOpen] = useState(false)
+  const showPad = padOpen && cellPad && !done && givens[selected] === 0
+  useCellPadDismiss(showPad, () => setPadOpen(false))
+  useEffect(() => setPadOpen(false), [selected, puzzle])
+  const select = (cell: number) => {
+    setPadOpen(cellPad && cell === selected && givens[cell] === 0 && !padOpen)
+    setSelected(cell)
+  }
+
   const start = (nextSize: Size, nextLevel: Level) => {
     const next = fresh(nextSize, nextLevel, solved)
     setState(next)
@@ -73,9 +85,11 @@ export function Kids({ active }: Props) {
     setState({ puzzle, values: next, solved: solved + (finished ? 1 : 0) })
     setSelected(cell)
     setHelping(false)
+    setPadOpen(false)
   }
 
   const help = () => {
+    setPadOpen(false)
     if (wrong.length > 0) setSelected(wrongCell)
     else if (helping && step) return enter(step.cell, step.digit)
     else {
@@ -139,31 +153,47 @@ export function Kids({ active }: Props) {
         </span>
       </div>
 
-      <div className={done ? 'kboard done' : 'kboard'} role="grid" aria-label={`Sudoku ${size} mal ${size}`}>
-        {values.map((digit, cell) => {
-          const row = Math.floor(cell / size)
-          const col = cell % size
-          const classes = ['kcell', 'tint', ...tint(cell)]
-          if (givens[cell] !== 0) classes.push('given')
-          if (wrong.includes(cell)) classes.push('error')
-          if (cell === selected && !done) classes.push('selected')
-          if (cell === clash) classes.push('cause')
-          if (step && step.level < 3 && cell === step.cell) classes.push('target')
-          if ((col + 1) % shape.boxCols === 0 && col < size - 1) classes.push('box-right')
-          if ((row + 1) % shape.boxRows === 0 && row < size - 1) classes.push('box-bottom')
-          return (
-            <button
-              key={cell}
-              type="button"
-              role="gridcell"
-              className={classes.join(' ')}
-              aria-label={`Zeile ${row + 1}, Spalte ${col + 1}, ${digit === 0 ? 'leer' : digit}${givens[cell] ? ', vorgegeben' : ''}`}
-              onClick={() => setSelected(cell)}
-            >
-              {digit || ''}
-            </button>
-          )
-        })}
+      <div className="kboard-wrap">
+        <div className={done ? 'kboard done' : 'kboard'} role="grid" aria-label={`Sudoku ${size} mal ${size}`}>
+          {values.map((digit, cell) => {
+            const row = Math.floor(cell / size)
+            const col = cell % size
+            const classes = ['kcell', 'tint', ...tint(cell)]
+            if (givens[cell] !== 0) classes.push('given')
+            if (wrong.includes(cell)) classes.push('error')
+            if (cell === selected && !done) classes.push('selected')
+            if (cell === clash) classes.push('cause')
+            if (step && step.level < 3 && cell === step.cell) classes.push('target')
+            if ((col + 1) % shape.boxCols === 0 && col < size - 1) classes.push('box-right')
+            if ((row + 1) % shape.boxRows === 0 && row < size - 1) classes.push('box-bottom')
+            return (
+              <button
+                key={cell}
+                type="button"
+                role="gridcell"
+                className={classes.join(' ')}
+                aria-label={`Zeile ${row + 1}, Spalte ${col + 1}, ${digit === 0 ? 'leer' : digit}${givens[cell] ? ', vorgegeben' : ''}`}
+                onClick={() => select(cell)}
+              >
+                {digit || ''}
+              </button>
+            )
+          })}
+        </div>
+        {showPad && (
+          <CellPad
+            cell={selected}
+            size={size}
+            locked={new Set(Array.from({ length: size }, (_, i) => i + 1).filter((d) => placed(d) >= size))}
+            active={(d) => values[selected] === d}
+            onDigit={(d) => {
+              enter(selected, d)
+              setPadOpen(false)
+            }}
+            onErase={() => enter(selected, 0)}
+            canErase={values[selected] !== 0}
+          />
+        )}
       </div>
 
       <p className="kids-message" role="status">
