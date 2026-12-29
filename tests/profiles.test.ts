@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import { loadSettings } from '../src/game/settings'
 import { RemoteStore } from '../src/profiles/remoteStore'
 import { createProfile, load, openProfile, push, rememberedProfileId, resetSession, save, syncStatus } from '../src/profiles/session'
 import { cleanName, LocalStore, NameTakenError, newProfileId, ProfileError, type ProfileStore } from '../src/profiles/store'
@@ -262,6 +263,19 @@ describe('Sitzung', () => {
     await createProfile('Mia')
     expect(load('game')).toBeNull()
     expect(load('progress')).toBeNull()
+  })
+
+  test('Einstellungen samt Farbschema gehören zum Profil, Unbekanntes fällt auf die Vorgabe zurück', async () => {
+    resetSession(new LocalStore())
+    const leo = await createProfile('Leo')
+    save('settings', { theme: 'beige', cellPad: true, instantCheck: 'ja' })
+    expect(loadSettings()).toMatchObject({ theme: 'beige', cellPad: true, instantCheck: true })
+    await createProfile('Mia')
+    expect(loadSettings()).toMatchObject({ theme: null, cellPad: false })
+    save('settings', { theme: 'neon' })
+    expect(loadSettings().theme).toBeNull()
+    await openProfile(leo.id)
+    expect(loadSettings().theme).toBe('beige')
   })
 
   test('vergebener Name wird abgelehnt, vergebene ID neu gewürfelt', async () => {

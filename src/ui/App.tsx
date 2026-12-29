@@ -5,7 +5,8 @@ import { DIGITS, has } from '../engine/board'
 import { DIFFICULTIES, difficultySpec, type Difficulty } from '../engine/generator'
 import { createPuzzle } from '../game/createPuzzle'
 import { gameReducer, isFull, isSolved, restoreGame, visibleErrors, type GameAction } from '../game/game'
-import { loadSettings, SETTINGS, type Settings } from '../game/settings'
+import { loadSettings, SETTINGS, type SwitchKey } from '../game/settings'
+import { applyTheme, deviceTheme, THEMES } from '../game/theme'
 import { load, save } from '../profiles/session'
 import type { ProfileInfo } from '../profiles/store'
 import { Board, Legend } from './Board'
@@ -99,6 +100,7 @@ export function App({ profile, suspended, onProfiles }: Props) {
     if (game) save('game', game)
   }, [game])
   useEffect(() => save('settings', settings), [settings])
+  useEffect(() => applyTheme(settings.theme), [settings.theme])
 
   const wasSolved = useRef(solved)
   useEffect(() => {
@@ -148,7 +150,7 @@ export function App({ profile, suspended, onProfiles }: Props) {
   }
 
   const errors = hint?.kind === 'errors' ? new Set(hint.cells) : game ? visibleErrors(game, settings) : new Set<number>()
-  const toggle = (key: keyof Settings) => setSettings((s) => ({ ...s, [key]: !s[key] }))
+  const toggle = (key: SwitchKey) => setSettings((s) => ({ ...s, [key]: !s[key] }))
   const remaining = (digit: number) => 9 - (game?.values.filter((v) => v === digit).length ?? 0)
   const locked = new Set(settings.lockComplete ? DIGITS.filter((d) => remaining(d) <= 0) : [])
 
@@ -371,6 +373,25 @@ export function App({ profile, suspended, onProfiles }: Props) {
 
       {dialog === 'settings' && (
         <Dialog title="Einstellungen" onClose={() => setDialog(null)}>
+          <fieldset className="themes">
+            <legend>Farbschema</legend>
+            {THEMES.map(({ id, name }) => (
+              <label key={id}>
+                <input
+                  type="radio"
+                  name="theme"
+                  checked={(settings.theme ?? deviceTheme()) === id}
+                  onChange={() => setSettings((s) => ({ ...s, theme: id }))}
+                />
+                <span className="theme-sample" data-theme={id} aria-hidden="true">
+                  <i>5</i>
+                  <i>3</i>
+                  <i>8</i>
+                </span>
+                {name}
+              </label>
+            ))}
+          </fieldset>
           <div className="settings">
             {SETTINGS.map(({ key, name, description }) => (
               <label key={key}>
