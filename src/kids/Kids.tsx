@@ -2,6 +2,7 @@ import { useEffect, useState, type CSSProperties } from 'react'
 import { load, save } from '../profiles/session'
 import { CellPad, useCellPadDismiss } from '../ui/CellPad'
 import { Icon } from '../ui/icons'
+import { Fireworks } from './Fireworks'
 import { clashes, findStep, generateKidsPuzzle, isLevel, isSize, SHAPES, sharedUnit, type KidsPuzzle, type Level, type Size, type Step, type Unit } from './engine'
 
 /** Spielstand des Kindermodus; er gehört zum Profil. */
@@ -29,6 +30,10 @@ export function restoreKids(stored: unknown): KidsState | null {
   if (puzzle.givens.some((d, i) => d !== 0 && (d !== puzzle.solution[i] || d !== values[i]))) return null
   return { puzzle, values, solved: typeof solved === 'number' && solved >= 0 ? Math.floor(solved) : 0 }
 }
+
+/** So lange leuchtet ein richtig gefülltes Feld: eine Sekunde grün, zwei Sekunden Ausblenden. */
+const RIGHT_MS = 3000
+const calmMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
 
 const HERE: Record<Unit['kind'], string> = { row: 'dieser Zeile', col: 'dieser Spalte', box: 'diesem Block' }
 const PRAISE = ['Super, geschafft!', 'Toll gemacht!', 'Klasse, alles richtig!', 'Prima gelöst!']
@@ -62,6 +67,17 @@ export function Kids({ active, cellPad }: Props) {
   /** Wie oft eine Zahl schon richtig auf dem Brett steht; ist sie vollständig, wird ihre Taste gesperrt. */
   const placed = (digit: number) => values.filter((d, i) => d === digit && d === solution[i]).length
 
+  /** Gerade richtig gefüllte Felder leuchten grün; `turn` startet das Leuchten bei jeder Eingabe neu. */
+  const [right, setRight] = useState<{ cell: number; turn: number; until: number }[]>([])
+  useEffect(() => {
+    if (right.length === 0) return
+    const next = Math.min(...right.map((r) => r.until))
+    const timeout = setTimeout(() => setRight((all) => all.filter((r) => r.until > Date.now())), Math.max(0, next - Date.now()) + 20)
+    return () => clearTimeout(timeout)
+  }, [right])
+  /** Das Rätsel wurde gerade eben gelöst (nicht: ein gelöstes Rätsel wurde wieder geöffnet). */
+  const [party, setParty] = useState(false)
+
   const [padOpen, setPadOpen] = useState(false)
   const showPad = padOpen && cellPad && !done && givens[selected] === 0
   useCellPadDismiss(showPad, () => setPadOpen(false))
@@ -76,6 +92,8 @@ export function Kids({ active, cellPad }: Props) {
     setState(next)
     setSelected(Math.max(0, next.values.indexOf(0)))
     setHelping(false)
+    setRight([])
+    setParty(false)
   }
 
   const enter = (cell: number, digit: number) => {
@@ -83,6 +101,10 @@ export function Kids({ active, cellPad }: Props) {
     const next = values.map((d, i) => (i === cell ? digit : d))
     const finished = next.every((d, i) => d === solution[i])
     setState({ puzzle, values: next, solved: solved + (finished ? 1 : 0) })
+    const others = right.filter((r) => r.cell !== cell)
+    const turn = Math.max(0, ...right.map((r) => r.turn)) + 1
+    setRight(digit !== 0 && digit === solution[cell] ? [...others, { cell, turn, until: Date.now() + RIGHT_MS }] : others)
+    if (finished && !calmMotion()) setParty(true)
     setSelected(cell)
     setHelping(false)
     setPadOpen(false)
@@ -133,6 +155,7 @@ export function Kids({ active, cellPad }: Props) {
 
   return (
     <section className="kids" style={{ '--n': size } as CSSProperties}>
+      {party && <Fireworks onDone={() => setParty(false)} />}
       <div className="kids-choice">
         <div className="tabs" role="group" aria-label="Größe">
           {([4, 6] as Size[]).map((s) => (
@@ -163,6 +186,9 @@ export function Kids({ active, cellPad }: Props) {
             if (wrong.includes(cell)) classes.push('error')
             if (cell === selected && !done) classes.push('selected')
             if (cell === clash) classes.push('cause')
+            // Zwei gleiche Animationen im Wechsel, damit das Leuchten auf demselben Feld neu beginnt.
+            const glow = right.find((r) => r.cell === cell)
+            if (glow) classes.push(glow.turn % 2 ? 'right-a' : 'right-b')
             if (step && step.level < 3 && cell === step.cell) classes.push('target')
             if ((col + 1) % shape.boxCols === 0 && col < size - 1) classes.push('box-right')
             if ((row + 1) % shape.boxRows === 0 && row < size - 1) classes.push('box-bottom')

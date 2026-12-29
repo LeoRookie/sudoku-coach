@@ -23,6 +23,7 @@
   --t-row: light-dark(rgb(47 63 214 / 0.24), rgb(140 160 255 / 0.4));
   --t-col: light-dark(rgb(240 165 0 / 0.4), rgb(255 200 70 / 0.36));
   --t-box: light-dark(rgb(214 47 140 / 0.2), rgb(255 120 200 / 0.3));
+  --right-bg: light-dark(#9fe5b1, #1a6135);
 }
 /* Farbschemata. Ohne Wahl gilt je nach Gerät Apricot oder Dunkel (die Werte oben). */
 [data-theme='apricot'], [data-theme='light'], [data-theme='beige'] { color-scheme: light; }
@@ -216,9 +217,22 @@ main:has(.kids) header, main:has(.kids) .modes, .kids { width: var(--kboard); ma
 .kcell.selected { box-shadow: inset 0 0 0 4px var(--selected); z-index: 1; }
 .kcell.target { background: var(--same); }
 .kcell:focus-visible { outline-offset: -6px; }
+/* Richtige Eingabe: eine Sekunde grün, dann zwei Sekunden zurück zur normalen Farbe des Felds */
+.kcell.right-a { animation: kids-right-a 3s linear; }
+.kcell.right-b { animation: kids-right-b 3s linear; }
+@keyframes kids-right-a { 0%, 33.3% { background-color: var(--right-bg); } }
+@keyframes kids-right-b { 0%, 33.3% { background-color: var(--right-bg); } }
 .kboard.done .kcell { animation: kids-pop 0.5s ease-out; }
+.kboard.done .kcell.right-a { animation: kids-pop 0.5s ease-out, kids-right-a 3s linear; }
+.kboard.done .kcell.right-b { animation: kids-pop 0.5s ease-out, kids-right-b 3s linear; }
 @keyframes kids-pop { 40% { transform: scale(0.86); } }
-@media (prefers-reduced-motion: reduce) { .kboard.done .kcell { animation: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .kboard.done .kcell { animation: none; }
+  .kboard.done .kcell.right-a { animation: kids-right-a 3s linear; }
+  .kboard.done .kcell.right-b { animation: kids-right-b 3s linear; }
+}
+/* Feuerwerk nach einem gelösten Rätsel: liegt über allem und lässt jeden Tipp durch */
+.fireworks { position: fixed; inset: 0; width: 100vw; height: 100dvh; z-index: 5; pointer-events: none; }
 .kids-message { min-height: 4.2em; font-size: 17px; font-weight: 500; text-align: center; text-wrap: balance; }
 .kids-pad { display: grid; grid-template-columns: repeat(var(--n), 1fr); gap: 6px; }
 .kids-pad button { min-height: 64px; padding: 0; background: var(--key); font-size: 30px; font-weight: 600; }
