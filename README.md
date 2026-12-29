@@ -7,6 +7,7 @@ Eine Sudoku-Webapp für klassisches 9x9. Sie läuft komplett im Browser, ohne Se
 - Spielbrett mit Notizen, Rückgängig/Wiederholen, Pause und Spielzeit
 - Fehlerprüfung sofort oder auf Knopfdruck
 - Einstellungen: Markierungen (Fehler, doppelte und gleiche Ziffern, Zeile/Spalte/Block) und Hilfen einzeln schaltbar
+- Kindermodus (je Profil): Bretter 4x4 und 6x6 in drei Stufen, große Felder, Hilfe in einfachen Worten, ohne Uhr und Fehlerzähler
 - Farbschema wählbar: Hell, Beige (augenfreundlich), Dunkel und Apricot; ohne Wahl richtet sich die App nach dem Gerät
 - Optionaler Ziffernblock direkt am Feld für Ziffern und Notizen
 - Gestufte Hinweise: erst die Technik, dann die Region, dann die Lösung mit Begründung und farbiger Darstellung
@@ -64,6 +65,7 @@ npm run build   # Typprüfung und fertige App in dist/
 | `src/engine` | Brett, Suche, Techniken, Solver, Generator (ohne Oberfläche nutzbar) |
 | `src/coach` | Hinweise, Begründungen, Lektionen, Übungsstellungen |
 | `src/game` | Spielregeln, Spielstand, Speicherung |
+| `src/kids` | Kindermodus: eigene kleine Engine für 4x4 und 6x6 samt Oberfläche |
 | `src/profiles` | Profilablage (Server oder Browser), aktives Profil, Abgleich |
 | `server` | SQL für die Profiltabelle |
 | `src/ui` | Oberfläche (React) |

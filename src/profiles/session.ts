@@ -175,10 +175,12 @@ function legacyData(): ProfileData {
   return data
 }
 
-export async function createProfile(input: string): Promise<ProfileInfo> {
+/** `kids`: Das Profil startet im Kindermodus. */
+export async function createProfile(input: string, kids = false): Promise<ProfileInfo> {
   const name = cleanName(input)
   await push()
   const data = legacyData()
+  if (kids) data.settings = { ...(typeof data.settings === 'object' ? data.settings : null), kidsMode: true }
   for (let attempt = 0; ; attempt++) {
     try {
       const info = await store.create(newProfileId(), name, forStore(data))

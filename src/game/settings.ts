@@ -9,6 +9,8 @@ export interface Settings {
   lockComplete: boolean
   cleanNotes: boolean
   cellPad: boolean
+  /** Kleine Bretter für Kinder statt des 9x9-Spiels */
+  kidsMode: boolean
   /** Gewähltes Farbschema; `null` folgt dem Gerät. */
   theme: Theme | null
 }
@@ -17,6 +19,7 @@ export interface Settings {
 export type SwitchKey = Exclude<keyof Settings, 'theme'>
 
 export const SETTINGS: readonly { key: SwitchKey; name: string; description: string; default: boolean }[] = [
+  { key: 'kidsMode', name: 'Kindermodus', description: 'Kleine Bretter (4x4 und 6x6) mit großen Feldern und einfacher Hilfe, ohne Uhr und Fehlerzähler.', default: false },
   { key: 'instantCheck', name: 'Fehler sofort zeigen', description: 'Markiert jede Ziffer, die nicht zur Lösung passt. Ohne diese Option prüfst du auf Knopfdruck.', default: true },
   { key: 'markDuplicates', name: 'Doppelte Ziffern markieren', description: 'Markiert Ziffern, die in Zeile, Spalte oder Block zweimal stehen.', default: true },
   { key: 'highlightRegions', name: 'Zeile, Spalte und Block hervorheben', description: 'Hebt die Bereiche der ausgewählten Zelle hervor.', default: true },
