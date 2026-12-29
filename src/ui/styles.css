@@ -4,22 +4,22 @@
 }
 /* Die Farben stehen auch an jedem Element mit eigenem Farbschema, damit light-dark() dort neu entscheidet (Muster in den Einstellungen). */
 :root, [data-theme] {
-  --ground: light-dark(#ffb48c, #1d0f24);
-  --ink: light-dark(#2e1533, #fbeae1);
-  --paper: light-dark(#ffffff, #33203c);
-  --paper-alt: light-dark(#fff6f0, #3a2544);
-  --line: light-dark(#d9c3cc, #5d4469);
-  --frame: light-dark(#2e1533, #c9a9b8);
-  --peer: light-dark(#ffe3d3, #4b3057);
-  --same: light-dark(#c9cffb, #4a4f9e);
+  --ground: light-dark(#ffb48c, #1b1b1d);
+  --ink: light-dark(#2e1533, #f2f0ed);
+  --paper: light-dark(#ffffff, #2a2a2d);
+  --paper-alt: light-dark(#fff6f0, #313135);
+  --line: light-dark(#d9c3cc, #4d4d54);
+  --frame: light-dark(#2e1533, #bdbdc4);
+  --peer: light-dark(#ffe3d3, #3d3d44);
+  --same: light-dark(#c9cffb, #454e9c);
   --selected: light-dark(#2f3fd6, #ffb48c);
-  --on-selected: light-dark(#ffffff, #2e1533);
-  --own: light-dark(#2f3fd6, #b3beff);
-  --note: light-dark(#664d6b, #d3bccb);
+  --on-selected: light-dark(#ffffff, #1b1b1d);
+  --own: light-dark(#2f3fd6, #aebbff);
+  --note: light-dark(#664d6b, #c9c7cc);
   --error: light-dark(#c3123c, #ffd9dd);
-  --error-bg: light-dark(#ffd5dc, #97203f);
-  --key: light-dark(#ffd2b8, #33203c);
-  --pad-key: light-dark(#ffd2b8, #4b3057);
+  --error-bg: light-dark(#ffd5dc, #8f2340);
+  --key: light-dark(#ffd2b8, #2a2a2d);
+  --pad-key: light-dark(#ffd2b8, #3d3d44);
   --t-row: light-dark(rgb(47 63 214 / 0.24), rgb(140 160 255 / 0.4));
   --t-col: light-dark(rgb(240 165 0 / 0.4), rgb(255 200 70 / 0.36));
   --t-box: light-dark(rgb(214 47 140 / 0.2), rgb(255 120 200 / 0.3));
