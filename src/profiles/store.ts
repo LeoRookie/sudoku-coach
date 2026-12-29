@@ -8,9 +8,9 @@ export interface ProfileInfo {
   updatedAt: string
 }
 
-export type DataKey = 'game' | 'seconds' | 'settings' | 'progress'
-export const DATA_KEYS: readonly DataKey[] = ['game', 'seconds', 'settings', 'progress']
-/** Alles, was zu einem Profil gehört: laufendes Spiel, Spielzeit, Einstellungen, Lernfortschritt. */
+export type DataKey = 'game' | 'seconds' | 'settings' | 'progress' | 'kids'
+export const DATA_KEYS: readonly DataKey[] = ['game', 'seconds', 'settings', 'progress', 'kids']
+/** Alles, was zu einem Profil gehört: laufendes Spiel, Spielzeit, Einstellungen, Lernfortschritt, Stand des Kindermodus. */
 export type ProfileData = Partial<Record<DataKey, unknown>>
 
 export interface StoredProfile {

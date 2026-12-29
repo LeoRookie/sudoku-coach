@@ -68,5 +68,5 @@ test('Spielstand übersteht Speichern, Unlesbares wird verworfen', () => {
 })
 
 test('Einstellungen: Vorgaben ohne gespeicherte Werte', () => {
-  expect(loadSettings()).toMatchObject({ instantCheck: true, highlightSame: true, cellPad: false })
+  expect(loadSettings()).toMatchObject({ instantCheck: true, highlightSame: true, cellPad: false, theme: null })
 })

@@ -5,13 +5,15 @@ import { DIGITS, has } from '../engine/board'
 import { DIFFICULTIES, difficultySpec, type Difficulty } from '../engine/generator'
 import { createPuzzle } from '../game/createPuzzle'
 import { gameReducer, isFull, isSolved, restoreGame, visibleErrors, type GameAction } from '../game/game'
-import { loadSettings, SETTINGS, type Settings } from '../game/settings'
+import { loadSettings, SETTINGS, type SwitchKey } from '../game/settings'
+import { applyTheme, deviceTheme, THEMES } from '../game/theme'
 import { load, save } from '../profiles/session'
 import type { ProfileInfo } from '../profiles/store'
 import { Board, Legend } from './Board'
 import { CellPad, useCellPadDismiss } from './CellPad'
 import { Dialog } from './Dialog'
 import { Icon } from './icons'
+import { Kids } from '../kids/Kids'
 import { Learn } from './Learn'
 import { initial, useSyncStatus } from './Profiles'
 import { formatTime, useTimer } from './useTimer'
@@ -50,7 +52,7 @@ export function App({ profile, suspended, onProfiles }: Props) {
   const offline = useSyncStatus() === 'offline'
   const [game, dispatch] = useReducer(gameReducer, null, () => restoreGame(load('game')))
   const [settings, setSettings] = useState(loadSettings)
-  const { instantCheck, cleanNotes } = settings
+  const { instantCheck, cleanNotes, kidsMode } = settings
   const [dialog, setDialog] = useState<'new' | 'solved' | 'settings' | null>(null)
   const [paused, setPaused] = useState(false)
   const [creating, setCreating] = useState<Difficulty | null>(null)
@@ -61,11 +63,11 @@ export function App({ profile, suspended, onProfiles }: Props) {
   const [hintStage, setHintStage] = useState<0 | 1 | 2 | 3>(0)
 
   const solved = game !== null && isSolved(game)
-  const playing = game !== null && !solved && !paused && !creating && dialog === null && view === 'play' && !suspended
+  const playing = game !== null && !solved && !paused && !creating && dialog === null && view === 'play' && !suspended && !kidsMode
   const timer = useTimer(playing)
 
-  const start = async (difficulty: Difficulty) => {
-    setDialog(null)
+  const start = async (difficulty: Difficulty, closeDialog = true) => {
+    if (closeDialog) setDialog(null)
     setFailed(false)
     setCreating(difficulty)
     try {
@@ -87,18 +89,20 @@ export function App({ profile, suspended, onProfiles }: Props) {
     setDialog(null)
   }
 
-  // Beim allerersten Besuch sofort ein Rätsel zeigen.
+  // Beim allerersten Besuch sofort ein Rätsel zeigen (im Kindermodus erst, wenn er verlassen wird).
   const booted = useRef(false)
   useEffect(() => {
-    if (booted.current) return
+    if (booted.current || kidsMode) return
     booted.current = true
-    if (!game) void start('leicht')
+    // Das Einstellungsfenster bleibt offen, wenn dort gerade der Kindermodus ausgeschaltet wurde.
+    if (!game) void start('leicht', false)
   })
 
   useEffect(() => {
     if (game) save('game', game)
   }, [game])
   useEffect(() => save('settings', settings), [settings])
+  useEffect(() => applyTheme(settings.theme), [settings.theme])
 
   const wasSolved = useRef(solved)
   useEffect(() => {
@@ -148,7 +152,7 @@ export function App({ profile, suspended, onProfiles }: Props) {
   }
 
   const errors = hint?.kind === 'errors' ? new Set(hint.cells) : game ? visibleErrors(game, settings) : new Set<number>()
-  const toggle = (key: keyof Settings) => setSettings((s) => ({ ...s, [key]: !s[key] }))
+  const toggle = (key: SwitchKey) => setSettings((s) => ({ ...s, [key]: !s[key] }))
   const remaining = (digit: number) => 9 - (game?.values.filter((v) => v === digit).length ?? 0)
   const locked = new Set(settings.lockComplete ? DIGITS.filter((d) => remaining(d) <= 0) : [])
 
@@ -165,14 +169,16 @@ export function App({ profile, suspended, onProfiles }: Props) {
     <main>
       <header>
         <h1>Sudoku-Coach</h1>
-        <nav className="tabs" aria-label="Bereich">
-          <button type="button" aria-pressed={view === 'play'} onClick={() => setView('play')}>
-            Spielen
-          </button>
-          <button type="button" aria-pressed={view === 'learn'} onClick={() => setView('learn')}>
-            Lernen
-          </button>
-        </nav>
+        {!kidsMode && (
+          <nav className="tabs" aria-label="Bereich">
+            <button type="button" aria-pressed={view === 'play'} onClick={() => setView('play')}>
+              Spielen
+            </button>
+            <button type="button" aria-pressed={view === 'learn'} onClick={() => setView('learn')}>
+              Lernen
+            </button>
+          </nav>
+        )}
         <button type="button" className="icon" aria-label="Einstellungen" onClick={() => setDialog('settings')}>
           <Icon name="settings" />
         </button>
@@ -186,9 +192,10 @@ export function App({ profile, suspended, onProfiles }: Props) {
         </button>
       </header>
 
-      {view === 'learn' && <Learn cellPad={settings.cellPad} />}
+      {kidsMode && <Kids active={dialog === null && !suspended} />}
+      {!kidsMode && view === 'learn' && <Learn cellPad={settings.cellPad} />}
 
-      <section className="play" hidden={view !== 'play'} aria-busy={creating !== null}>
+      <section className="play" hidden={kidsMode || view !== 'play'} aria-busy={creating !== null}>
         <div className="info">
           <button type="button" className="primary" disabled={creating !== null} onClick={() => setDialog('new')}>
             Neues Spiel
@@ -371,6 +378,25 @@ export function App({ profile, suspended, onProfiles }: Props) {
 
       {dialog === 'settings' && (
         <Dialog title="Einstellungen" onClose={() => setDialog(null)}>
+          <fieldset className="themes">
+            <legend>Farbschema</legend>
+            {THEMES.map(({ id, name }) => (
+              <label key={id}>
+                <input
+                  type="radio"
+                  name="theme"
+                  checked={(settings.theme ?? deviceTheme()) === id}
+                  onChange={() => setSettings((s) => ({ ...s, theme: id }))}
+                />
+                <span className="theme-sample" data-theme={id} aria-hidden="true">
+                  <i>5</i>
+                  <i>3</i>
+                  <i>8</i>
+                </span>
+                {name}
+              </label>
+            ))}
+          </fieldset>
           <div className="settings">
             {SETTINGS.map(({ key, name, description }) => (
               <label key={key}>

@@ -18,6 +18,7 @@ export function Profiles({ active, onOpen }: Props) {
   const store = profileStore()
   const [profiles, setProfiles] = useState<ProfileInfo[] | null>(null)
   const [name, setName] = useState('')
+  const [kids, setKids] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const offline = useSyncStatus() === 'offline'
@@ -47,7 +48,7 @@ export function Profiles({ active, onOpen }: Props) {
   }
   const create = (event: FormEvent) => {
     event.preventDefault()
-    void run(() => createProfile(name))
+    void run(() => createProfile(name, kids))
   }
 
   return (
@@ -98,6 +99,10 @@ export function Profiles({ active, onOpen }: Props) {
             Anlegen
           </button>
         </div>
+        <label className="check">
+          <input type="checkbox" checked={kids} onChange={(event) => setKids(event.target.checked)} />
+          Kinderprofil (kleine Bretter 4x4 und 6x6)
+        </label>
       </form>
       <p className="feedback" role="alert">
         {error}

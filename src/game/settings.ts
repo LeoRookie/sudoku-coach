@@ -1,4 +1,5 @@
 import { load } from '../profiles/session'
+import { isTheme, type Theme } from './theme'
 
 export interface Settings {
   instantCheck: boolean
@@ -8,9 +9,17 @@ export interface Settings {
   lockComplete: boolean
   cleanNotes: boolean
   cellPad: boolean
+  /** Kleine Bretter für Kinder statt des 9x9-Spiels */
+  kidsMode: boolean
+  /** Gewähltes Farbschema; `null` folgt dem Gerät. */
+  theme: Theme | null
 }
 
-export const SETTINGS: readonly { key: keyof Settings; name: string; description: string; default: boolean }[] = [
+/** Die Einstellungen, die sich ein- und ausschalten lassen. */
+export type SwitchKey = Exclude<keyof Settings, 'theme'>
+
+export const SETTINGS: readonly { key: SwitchKey; name: string; description: string; default: boolean }[] = [
+  { key: 'kidsMode', name: 'Kindermodus', description: 'Kleine Bretter (4x4 und 6x6) mit großen Feldern und einfacher Hilfe, ohne Uhr und Fehlerzähler.', default: false },
   { key: 'instantCheck', name: 'Fehler sofort zeigen', description: 'Markiert jede Ziffer, die nicht zur Lösung passt. Ohne diese Option prüfst du auf Knopfdruck.', default: true },
   { key: 'markDuplicates', name: 'Doppelte Ziffern markieren', description: 'Markiert Ziffern, die in Zeile, Spalte oder Block zweimal stehen.', default: true },
   { key: 'highlightRegions', name: 'Zeile, Spalte und Block hervorheben', description: 'Hebt die Bereiche der ausgewählten Zelle hervor.', default: true },
@@ -24,10 +33,11 @@ export const SETTINGS: readonly { key: keyof Settings; name: string; description
 export function loadSettings(): Settings {
   const stored = load('settings')
   const values: Partial<Record<string, unknown>> = typeof stored === 'object' && stored !== null ? stored : {}
-  return Object.fromEntries(
+  const switches = Object.fromEntries(
     SETTINGS.map((setting) => {
       const value = values[setting.key]
       return [setting.key, typeof value === 'boolean' ? value : setting.default]
     }),
-  ) as unknown as Settings
+  ) as Record<SwitchKey, boolean>
+  return { ...switches, theme: isTheme(values.theme) ? values.theme : null }
 }
