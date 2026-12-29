@@ -1,7 +1,7 @@
 import { readLocal, removeLocal, writeLocal } from '../game/storage'
 import { SERVER_KEY, SERVER_URL } from './config'
 import { RemoteStore } from './remoteStore'
-import { cleanName, DATA_KEYS, IdTakenError, LocalStore, newProfileId, ProfileError, type DataKey, type ProfileData, type ProfileInfo, type ProfileStore } from './store'
+import { cleanName, DATA_KEYS, IdTakenError, LocalStore, newProfileId, ProfileError, ProfileGoneError, type DataKey, type ProfileData, type ProfileInfo, type ProfileStore, type StoredProfile } from './store'
 
 /**
  * Das aktive Profil dieser Sitzung. Der Rest der App liest und schreibt nur über `load` und `save`;
@@ -79,6 +79,12 @@ function writeCache(session: Session) {
   }
 }
 
+function forgetCache(id: string) {
+  removeLocal(metaKey(id))
+  for (const key of DATA_KEYS) removeLocal(dataKey(id, key))
+  if (rememberedProfileId() === id) removeLocal(ACTIVE)
+}
+
 /** Der Verlauf für „Rückgängig“ ist groß und bleibt deshalb auf dem Gerät. */
 function forStore(data: ProfileData): ProfileData {
   const { game } = data
@@ -104,10 +110,11 @@ export function push(lastChance = false): Promise<void> {
     try {
       session.info = await store.write(session.info.id, forStore(session.data), lastChance)
       setStatus('ok')
-    } catch {
+    } catch (error) {
       session.dirty = true
       setStatus('offline')
-      if (session === active) schedule(RETRY_DELAY_MS)
+      // Ein inzwischen gelöschtes Profil kommt nicht wieder; weitere Versuche wären zwecklos.
+      if (session === active && !(error instanceof ProfileGoneError)) schedule(RETRY_DELAY_MS)
     }
     writeMeta(session)
   })
@@ -155,8 +162,8 @@ export async function openProfile(id: string): Promise<ProfileInfo> {
     return activate(cached, true)
   }
   if (!stored) {
-    if (rememberedProfileId() === id) removeLocal(ACTIVE)
-    throw new ProfileError('Dieses Profil gibt es nicht mehr.')
+    forgetCache(id)
+    throw new ProfileGoneError()
   }
   setStatus('ok')
   return cached && (cached.dirty || cached.info.updatedAt === stored.info.updatedAt)
@@ -191,6 +198,39 @@ export async function createProfile(input: string, kids = false): Promise<Profil
     }
   }
 }
+
+/** Alle Profile mit ihren Daten für die Profilverwaltung; der Stand des aktiven Profils wird vorher übertragen. */
+export async function allProfiles(): Promise<StoredProfile[]> {
+  await push()
+  return store.listAll()
+}
+
+/**
+ * Löscht ein Profil endgültig aus der Ablage und von diesem Gerät.
+ * Ist es das aktive Profil, hat die Sitzung danach keines mehr.
+ */
+export async function deleteProfile(id: string): Promise<void> {
+  const session = active?.info.id === id ? active : null
+  if (session) {
+    // Offene Änderungen des Profils nicht mehr übertragen.
+    clearTimeout(timer)
+    ;[timer, due] = [undefined, Infinity]
+  }
+  await queue
+  try {
+    await store.remove(id)
+  } catch (error) {
+    if (session?.dirty && session === active) schedule(CHANGE_DELAY_MS)
+    throw error
+  }
+  if (session && session === active) {
+    active = null
+    setStatus('ok')
+  }
+  forgetCache(id)
+}
+
+export const activeProfileId = () => active?.info.id ?? null
 
 // Beim Verlassen oder Wegschalten der Seite sofort übertragen.
 if (typeof document !== 'undefined') {

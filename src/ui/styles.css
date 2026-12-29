@@ -239,7 +239,36 @@ main:has(.kids) header, main:has(.kids) .modes, .kids { width: var(--kboard); ma
 .profiles .check input { width: 20px; height: 20px; margin: 0; accent-color: var(--selected); }
 .profiles .feedback { min-height: 0; color: var(--error); }
 .profiles .feedback:empty { display: none; }
+.search { width: 100%; min-height: 40px; padding: 0 12px; font: inherit; font-size: 16px; color: var(--ink); background: var(--paper-alt); border: 2px solid var(--line); border-radius: 10px; }
+.search::placeholder { color: var(--note); }
 .splash { padding: 40px 0; text-align: center; }
+
+/* Profilverwaltung: eigene Seite mit einer breiten Tabelle, die bei Bedarf quer rollt */
+main.admin { width: auto; max-width: 1760px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.admin header { width: auto; margin: 0; gap: 16px; }
+.admin a, .dialog-actions a { color: inherit; display: inline-flex; align-items: center; min-height: 44px; padding: 0 6px; text-underline-offset: 3px; }
+.admin-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.admin-tools .search { width: min(100%, 320px); }
+.admin .feedback { min-height: 0; color: var(--error); }
+.admin .feedback:empty { display: none; }
+.admin-table { overflow-x: auto; border-radius: 12px; background: var(--paper); border: 2px solid var(--ink); }
+.admin-table table { border-collapse: collapse; font-size: 14px; white-space: nowrap; width: 100%; }
+.admin-table th, .admin-table td { padding: 8px 9px; text-align: left; font-weight: 400; border-top: 1px solid var(--line); }
+.admin-table thead th { font-size: 13px; font-weight: 600; vertical-align: bottom; border-top: 0; background: var(--peer); }
+.admin-table thead tr:first-child th { font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--note); border-left: 1px solid var(--line); }
+.admin-table thead tr:first-child th:first-child { border-left: 0; }
+.admin-table thead tr:last-child th { white-space: normal; }
+.admin-table tbody th { position: sticky; left: 0; z-index: 1; font-weight: 600; background: var(--paper); box-shadow: 1px 0 0 var(--line); max-width: 42vw; overflow: hidden; text-overflow: ellipsis; }
+.admin-table thead tr:last-child th:first-child { position: sticky; left: 0; z-index: 1; box-shadow: 1px 0 0 var(--line); }
+/* Das Löschen bleibt am rechten Rand stehen, auch wenn die Tabelle quer rollt. */
+.admin-table td:last-child { position: sticky; right: 0; padding: 4px 6px; background: var(--paper); box-shadow: -1px 0 0 var(--line); }
+.admin-table thead tr:last-child th:last-child { position: sticky; right: 0; }
+.admin-table tr.current th, .admin-table tr.current td { background: var(--paper-alt); }
+.admin-table small { font-weight: 400; color: var(--note); }
+.admin-table button { min-height: 36px; }
+button.danger { color: var(--error); text-decoration: underline; text-underline-offset: 3px; padding: 0 6px; }
+button.primary.danger { background: var(--error); color: var(--paper); text-decoration: none; padding: 0 14px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 /* Fenster */
 dialog { width: min(440px, 100vw - 24px); padding: 0; border: 0; border-radius: 16px; background: var(--paper); color: var(--ink); }

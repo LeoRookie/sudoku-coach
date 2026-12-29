@@ -6,6 +6,8 @@ export interface ProfileInfo {
   name: string
   /** Zeitpunkt der letzten Speicherung (ISO 8601) */
   updatedAt: string
+  /** Zeitpunkt der Anlage (ISO 8601); fehlt bei Profilen, die ihn nie gespeichert haben */
+  createdAt?: string
 }
 
 export type DataKey = 'game' | 'seconds' | 'settings' | 'progress' | 'kids'
@@ -26,6 +28,11 @@ export class NameTakenError extends ProfileError {
   }
 }
 export class IdTakenError extends Error {}
+export class ProfileGoneError extends ProfileError {
+  constructor() {
+    super('Dieses Profil gibt es nicht mehr.')
+  }
+}
 
 /**
  * Ablage der Profile: die zentrale Tabelle auf dem Server oder, solange keiner eingerichtet ist,
@@ -35,11 +42,16 @@ export interface ProfileStore {
   /** true: zentrale Tabelle, alle Nutzer der App sehen und wählen dieselben Profile */
   readonly shared: boolean
   list(): Promise<ProfileInfo[]>
+  /** Alle Profile samt ihren Daten, für die Profilverwaltung. */
+  listAll(): Promise<StoredProfile[]>
   /** Wirft NameTakenError oder IdTakenError, wenn Name oder ID schon vergeben sind. */
   create(id: string, name: string, data: ProfileData): Promise<ProfileInfo>
   read(id: string): Promise<StoredProfile | null>
   /** `lastChance`: Die Seite wird gerade verlassen, die Anfrage muss das überleben. */
+  /** Wirft ProfileGoneError, wenn es das Profil nicht mehr gibt. */
   write(id: string, data: ProfileData, lastChance?: boolean): Promise<ProfileInfo>
+  /** Löscht das Profil endgültig. Ein schon gelöschtes Profil ist kein Fehler. */
+  remove(id: string): Promise<void>
 }
 
 export const NAME_MAX = 30
@@ -50,6 +62,12 @@ export function cleanName(input: string): string {
   if (!name) throw new ProfileError('Gib einen Namen ein.')
   if (name.length > NAME_MAX) throw new ProfileError(`Der Name darf höchstens ${NAME_MAX} Zeichen haben.`)
   return name
+}
+
+/** Suche in Name und ID, ohne Rücksicht auf Groß- und Kleinschreibung. Ein leerer Suchtext passt auf alles. */
+export function matchesSearch(profile: ProfileInfo, search: string): boolean {
+  const term = search.trim().toLowerCase()
+  return !term || profile.name.toLowerCase().includes(term) || profile.id.toLowerCase().includes(term)
 }
 
 /** Ohne 0, O, 1 und I, damit sich eine ID gut ablesen lässt. */
@@ -68,17 +86,20 @@ export class LocalStore implements ProfileStore {
     return typeof stored === 'object' && stored !== null && !Array.isArray(stored) ? (stored as Record<string, StoredProfile>) : {}
   }
 
+  async listAll() {
+    return Object.values(this.all()).sort((a, b) => a.info.name.localeCompare(b.info.name, 'de'))
+  }
+
   async list() {
-    return Object.values(this.all())
-      .map((p) => p.info)
-      .sort((a, b) => a.name.localeCompare(b.name, 'de'))
+    return (await this.listAll()).map((p) => p.info)
   }
 
   async create(id: string, name: string, data: ProfileData) {
     const all = this.all()
     if (all[id]) throw new IdTakenError()
     if (Object.values(all).some((p) => p.info.name.toLowerCase() === name.toLowerCase())) throw new NameTakenError()
-    const info = { id, name, updatedAt: new Date().toISOString() }
+    const now = new Date().toISOString()
+    const info = { id, name, updatedAt: now, createdAt: now }
     writeLocal('profiles', { ...all, [id]: { info, data } })
     return info
   }
@@ -89,9 +110,14 @@ export class LocalStore implements ProfileStore {
 
   async write(id: string, data: ProfileData) {
     const all = this.all()
-    if (!all[id]) throw new Error('Profil nicht gefunden')
+    if (!all[id]) throw new ProfileGoneError()
     const info = { ...all[id].info, updatedAt: new Date().toISOString() }
     writeLocal('profiles', { ...all, [id]: { info, data } })
     return info
+  }
+
+  async remove(id: string) {
+    const { [id]: _removed, ...rest } = this.all()
+    writeLocal('profiles', rest)
   }
 }

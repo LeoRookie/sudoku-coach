@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { loadSettings } from '../src/game/settings'
 import { RemoteStore } from '../src/profiles/remoteStore'
-import { createProfile, load, openProfile, push, rememberedProfileId, resetSession, save, syncStatus } from '../src/profiles/session'
-import { cleanName, LocalStore, NameTakenError, newProfileId, ProfileError, type ProfileStore } from '../src/profiles/store'
+import { allProfiles, createProfile, deleteProfile, load, openProfile, push, rememberedProfileId, resetSession, save, syncStatus } from '../src/profiles/session'
+import { cleanName, LocalStore, matchesSearch, NameTakenError, newProfileId, ProfileError, type ProfileStore } from '../src/profiles/store'
+import { summarize } from '../src/profiles/summary'
 
 /** Ersatz für den Browser-Speicher eines Geräts. */
 function useDevice(items = new Map<string, string>()) {
@@ -16,7 +17,9 @@ function useDevice(items = new Map<string, string>()) {
 
 /** Bildet die REST-Schnittstelle der Tabelle `profiles` nach, samt Eindeutigkeitsregeln. */
 function fakeServer() {
-  const rows = new Map<string, { id: string; name: string; updated_at: string; data: unknown }>()
+  const rows = new Map<string, { id: string; name: string; created_at: string; updated_at: string; data: unknown }>()
+  /** Löschen: erlaubt, ohne Löschrecht abgelehnt oder ohne Zugriffsregel wirkungslos */
+  let deleting: 'allowed' | 'no-grant' | 'no-policy' = 'allowed'
   const calls: { method: string; url: string; headers: Record<string, string> }[] = []
   let online = true
   let clock = 0
@@ -35,7 +38,7 @@ function fakeServer() {
       if ([...rows.values()].some((r) => r.name.toLowerCase() === body.name.toLowerCase())) {
         return reply(409, { message: 'duplicate key value violates unique constraint "profiles_name_unique"' })
       }
-      rows.set(body.id, { ...body, updated_at: `t${++clock}` })
+      rows.set(body.id, { ...body, created_at: `t${++clock}`, updated_at: `t${clock}` })
       return reply(201, [pick(rows.get(body.id)!)])
     }
     if (method === 'PATCH') {
@@ -44,10 +47,16 @@ function fakeServer() {
       Object.assign(row, JSON.parse(String(init.body)), { updated_at: `t${++clock}` })
       return reply(200, [pick(row)])
     }
+    if (method === 'DELETE') {
+      if (deleting === 'no-grant') return reply(401, { message: 'permission denied for table profiles' })
+      const row = deleting === 'allowed' ? rows.get(id!) : undefined
+      if (row) rows.delete(id!)
+      return reply(200, row ? [pick(row)] : [])
+    }
     const found = id ? [...rows.values()].filter((r) => r.id === id) : [...rows.values()].sort((a, b) => a.name.localeCompare(b.name))
     return reply(200, found.map(pick))
   }) as typeof fetch
-  return { rows, calls, request, setOnline: (value: boolean) => void (online = value) }
+  return { rows, calls, request, setOnline: (value: boolean) => void (online = value), setDeleting: (value: typeof deleting) => void (deleting = value) }
 }
 
 const remote = (server: ReturnType<typeof fakeServer>) => new RemoteStore('https://projekt.example/', 'sb_publishable_test', server.request)
@@ -83,7 +92,24 @@ describe.each([
     expect(await store.read('P-XXXX')).toBeNull()
     await store.write('P-BBBB', { seconds: 9 })
     expect((await store.read('P-BBBB'))?.data).toEqual({ seconds: 9 })
-    await expect(store.write('P-XXXX', {})).rejects.toThrow()
+    await expect(store.write('P-XXXX', {})).rejects.toThrow('gibt es nicht mehr')
+  })
+  test('alle Profile samt Daten und Anlagezeitpunkt, löschen', async () => {
+    const store = makeStore()
+    await store.create('P-BBBB', 'Zoe', { seconds: 5 })
+    await store.create('P-AAAA', 'Anna', {})
+    const all = await store.listAll()
+    expect(all.map((p) => [p.info.name, p.data])).toEqual([
+      ['Anna', {}],
+      ['Zoe', { seconds: 5 }],
+    ])
+    expect(all[0].info.createdAt).toBeTruthy()
+    await store.remove('P-BBBB')
+    expect((await store.list()).map((p) => p.name)).toEqual(['Anna'])
+    expect(await store.read('P-BBBB')).toBeNull()
+    await store.remove('P-BBBB')
+    // Der Name ist danach wieder frei.
+    await store.create('P-CCCC', 'zoe', {})
   })
   test('Namen sind eindeutig, unabhängig von Groß- und Kleinschreibung', async () => {
     const store = makeStore()
@@ -96,9 +122,100 @@ describe.each([
 test('Anfragen an den Server tragen den Schlüssel nur im Kopf apikey', async () => {
   const server = fakeServer()
   await remote(server).list()
-  expect(server.calls[0].url).toBe('https://projekt.example/rest/v1/profiles?select=id,name,updated_at&order=name.asc')
+  expect(server.calls[0].url).toBe('https://projekt.example/rest/v1/profiles?select=id,name,created_at,updated_at&order=name.asc')
   expect(server.calls[0].headers).toMatchObject({ apikey: 'sb_publishable_test' })
   expect(server.calls[0].headers).not.toHaveProperty('Authorization')
+})
+
+test.each(['no-grant', 'no-policy'] as const)('ohne Freischaltung auf dem Server bleibt das Profil erhalten (%s)', async (mode) => {
+  const server = fakeServer()
+  server.setDeleting(mode)
+  const store = remote(server)
+  await store.create('P-AAAA', 'Anna', {})
+  await expect(store.remove('P-AAAA')).rejects.toThrow(ProfileError)
+  await expect(store.remove('P-AAAA')).rejects.toThrow('noch nicht freigeschaltet')
+  expect(server.rows.has('P-AAAA')).toBe(true)
+})
+
+test('die Suche findet Namen und IDs unabhängig von Groß- und Kleinschreibung', () => {
+  const leo = { id: 'P-7K3F', name: 'Leo der Erste', updatedAt: '' }
+  expect(['', '  ', 'leo', 'ERSTE', 'o d', 'p-7k', '7K3F '].every((search) => matchesSearch(leo, search))).toBe(true)
+  expect(['Lea', 'P-8', 'der  Erste'].some((search) => matchesSearch(leo, search))).toBe(false)
+})
+
+describe('Profilverwaltung', () => {
+  test('das aktive Profil löschen: Server, Gerät und Sitzung vergessen es', async () => {
+    vi.useFakeTimers()
+    const device = useDevice()
+    const server = fakeServer()
+    resetSession(remote(server))
+    const info = await createProfile('Leo')
+    save('seconds', 42)
+    await deleteProfile(info.id)
+    expect(server.rows.size).toBe(0)
+    expect(load('seconds')).toBeNull()
+    expect(rememberedProfileId()).toBeNull()
+    expect([...device.keys()].filter((key) => key.includes(info.id))).toEqual([])
+    // Die noch offene Änderung wird nicht nachgereicht.
+    const calls = server.calls.length
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(server.calls.length).toBe(calls)
+    expect(syncStatus()).toBe('ok')
+  })
+  test('ein anderes Profil löschen lässt das aktive unberührt', async () => {
+    const server = fakeServer()
+    resetSession(remote(server))
+    const other = await createProfile('Mia')
+    const leo = await createProfile('Leo')
+    save('seconds', 7)
+    await deleteProfile(other.id)
+    expect([...server.rows.keys()]).toEqual([leo.id])
+    expect(load('seconds')).toBe(7)
+    expect(rememberedProfileId()).toBe(leo.id)
+    await push()
+    expect(server.rows.get(leo.id)?.data).toMatchObject({ seconds: 7 })
+  })
+  test('scheitert das Löschen, bleibt das Profil aktiv und wird weiter übertragen', async () => {
+    vi.useFakeTimers()
+    const server = fakeServer()
+    resetSession(remote(server))
+    const info = await createProfile('Leo')
+    save('seconds', 3)
+    server.setDeleting('no-grant')
+    await expect(deleteProfile(info.id)).rejects.toThrow('noch nicht freigeschaltet')
+    expect(load('seconds')).toBe(3)
+    expect(rememberedProfileId()).toBe(info.id)
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(server.rows.get(info.id)?.data).toMatchObject({ seconds: 3 })
+  })
+  test('wurde das Profil auf einem anderen Gerät gelöscht, hören die Übertragungsversuche auf', async () => {
+    vi.useFakeTimers()
+    const server = fakeServer()
+    resetSession(remote(server))
+    await createProfile('Leo')
+    server.rows.clear()
+    save('seconds', 3)
+    await vi.advanceTimersByTimeAsync(40_000)
+    expect(syncStatus()).toBe('offline')
+    const calls = server.calls.length
+    await vi.advanceTimersByTimeAsync(120_000)
+    expect(server.calls.length).toBe(calls)
+    expect(load('seconds')).toBe(3)
+  })
+  test('die Übersicht überträgt erst den eigenen Stand und liest Einstellungen und Stände aus', async () => {
+    const server = fakeServer()
+    resetSession(remote(server))
+    await createProfile('Kind', true)
+    await createProfile('Leo')
+    save('settings', { theme: 'beige', cellPad: false })
+    save('seconds', 125)
+    save('progress', { 'naked-single': 6, 'hidden-single-box': 2, unsinn: 9 })
+    const [kind, leo] = (await allProfiles()).map(summarize)
+    expect(kind).toMatchObject({ info: { name: 'Kind' }, settings: { kidsMode: true, theme: null, cellPad: true }, game: null, kids: null, exercises: 0 })
+    expect(leo).toMatchObject({ info: { name: 'Leo' }, settings: { kidsMode: false, theme: 'beige', cellPad: false, instantCheck: true }, game: null, exercises: 8, mastered: 1 })
+    expect(leo.techniques).toBeGreaterThanOrEqual(10)
+    expect(leo.info.createdAt).toBeTruthy()
+  })
 })
 
 describe('Sitzung', () => {

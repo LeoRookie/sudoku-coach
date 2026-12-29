@@ -29,8 +29,9 @@ export const SETTINGS: readonly { key: SwitchKey; name: string; description: str
 ]
 
 /** Gespeicherte Werte überschreiben die Vorgaben, Unbekanntes wird ignoriert. */
-export function loadSettings(): Settings {
-  const stored = load('settings')
+export const loadSettings = (): Settings => parseSettings(load('settings'))
+
+export function parseSettings(stored: unknown): Settings {
   const values: Partial<Record<string, unknown>> = typeof stored === 'object' && stored !== null ? stored : {}
   const switches = Object.fromEntries(
     SETTINGS.map((setting) => {

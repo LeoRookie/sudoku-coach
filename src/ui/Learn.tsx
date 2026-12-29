@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { explain, highlightFor, regionHint } from '../coach/hints'
 import { LESSONS, LEVEL_TITLES } from '../coach/lessons'
+import { GOAL, parseProgress, type Progress } from '../coach/progress'
 import { checkCells, checkPlacement, createExercise, isPlacement, positionCount, showsCandidates } from '../coach/practice'
 import { DIGITS } from '../engine/board'
 import { TECHNIQUE_BY_ID, TECHNIQUES, type Step, type TechniqueId } from '../engine/techniques'
@@ -8,28 +9,12 @@ import { load, save } from '../profiles/session'
 import { Board, Legend } from './Board'
 import { CellPad, useCellPadDismiss } from './CellPad'
 
-/** So viele selbst gelöste Übungen gelten als sicher beherrscht. */
-const GOAL = 5
 const NO_NOTES: readonly number[] = new Array<number>(81).fill(0)
-
-type Progress = Partial<Record<TechniqueId, number>>
-
-function loadProgress(): Progress {
-  const stored = load('progress')
-  if (typeof stored !== 'object' || stored === null) return {}
-  const values = stored as Record<string, unknown>
-  return Object.fromEntries(
-    TECHNIQUES.flatMap(({ id }) => {
-      const n = values[id]
-      return typeof n === 'number' && Number.isInteger(n) && n > 0 ? [[id, n]] : []
-    }),
-  )
-}
 
 /** `cellPad`: Einstellung „Ziffernblock am Feld“, gilt auch für Übungen mit Zifferneingabe. */
 export function Learn({ cellPad }: { cellPad: boolean }) {
   const [open, setOpen] = useState<{ id: TechniqueId; practice: boolean } | null>(null)
-  const [progress, setProgress] = useState(loadProgress)
+  const [progress, setProgress] = useState(() => parseProgress(load('progress')))
   useEffect(() => save('progress', progress), [progress])
   useEffect(() => {
     window.scrollTo(0, 0)
