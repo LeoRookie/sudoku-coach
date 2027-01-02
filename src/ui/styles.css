@@ -352,16 +352,20 @@ button.icon { padding: 0; width: 44px; display: grid; place-items: center; }
 
 /* Drucken: Der Knopf erzeugt ein Blatt, das nur auf Papier erscheint. */
 .print-button { width: 44px; padding: 0; display: grid; place-items: center; border-radius: 12px; background: var(--key); }
-.print-sheet { display: none; }
+.print-sheets { display: none; }
+.print-pages { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-weight: 500; }
+.print-pages select { min-width: 84px; min-height: 44px; padding: 0 10px; font: inherit; font-size: 16px; color: var(--ink); background: var(--paper-alt); border: 2px solid var(--line); border-radius: 10px; }
 @page { size: A4 portrait; margin: 12mm; }
 @media print {
   html, body { background: #fff !important; }
   #root, dialog { display: none !important; }
-  .print-sheet { display: flex; flex-direction: column; height: 271mm; color: #000; font-family: 'Lexend Variable', 'Segoe UI', system-ui, sans-serif; }
+  .print-sheets { display: block; }
+  .print-sheet { break-after: page; display: flex; flex-direction: column; height: 271mm; color: #000; font-family: 'Lexend Variable', 'Segoe UI', system-ui, sans-serif; }
   .print-sheet header { display: flex; justify-content: space-between; align-items: baseline; width: auto; margin: 0; font-size: 13pt; }
   .print-sheet header b { font-size: 16pt; font-weight: 700; }
   .print-sheet header i { font-style: normal; color: #d6d6d6; }
-  .print-sheet footer { text-align: right; font-size: 9pt; color: #555; }
+  .print-sheet:last-child { break-after: auto; }
+  .print-sheet footer { display: flex; justify-content: space-between; font-size: 9pt; color: #555; }
   /* Zwei 9x9 oder drei 6x6 untereinander, vier 4x4 im Rechteck */
   .print-grids { flex: 1; display: grid; justify-content: center; align-content: space-evenly; justify-items: center; gap: 6mm; }
   .print-4 .print-grids { grid-template-columns: repeat(2, auto); gap: 10mm; }

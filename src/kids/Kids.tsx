@@ -109,14 +109,14 @@ export function Kids({ active, cellPad }: Props) {
   }
 
   /** Blatt zum Ausdrucken: neue Rätsel in der gewählten Größe und Stufe. */
-  const printJob = (): PrintJob => ({
+  const printJob = (pages: number): PrintJob => ({
     title: `Sudoku ${size}x${size}, Stufe`,
     stars: { earned: level, of: 3 },
     size,
     boxRows: shape.boxRows,
     boxCols: shape.boxCols,
     // Jedes Rätsel bekommt einen eigenen Startwert, sonst wären alle auf dem Blatt gleich.
-    grids: Array.from({ length: PUZZLES_PER_SHEET[size] }, (_, i) => generateKidsPuzzle(size, level, seededRandom(Date.now() + i * 7919)).givens),
+    grids: Array.from({ length: pages * PUZZLES_PER_SHEET[size] }, (_, i) => generateKidsPuzzle(size, level, seededRandom(Date.now() + i * 7919)).givens),
   })
 
   const start = (nextSize: Size, nextLevel: Level) => {
@@ -159,6 +159,8 @@ export function Kids({ active, cellPad }: Props) {
   useEffect(() => {
     if (!active) return
     const onKey = (event: KeyboardEvent) => {
+      // Tasten in einem offenen Fenster (z. B. der Seitenauswahl beim Drucken) gehören nicht dem Brett.
+      if (event.target instanceof Element && event.target.closest('dialog')) return
       if (event.ctrlKey || event.metaKey || event.altKey) return
       const moves: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -size, ArrowDown: size }
       if (/^[1-9]$/.test(event.key) && Number(event.key) <= size) enter(selected, Number(event.key))
