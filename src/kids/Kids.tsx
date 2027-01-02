@@ -11,24 +11,41 @@ export interface KidsState {
   values: number[]
   /** Wie viele Rätsel das Kind schon gelöst hat */
   solved: number
+  /** Gesammelte Sterne: Jedes gelöste Rätsel bringt so viele, wie seine Stufe hat (1 bis 3). */
+  stars: number
 }
 
-const fresh = (size: Size, level: Level, solved: number): KidsState => {
+/** Sterne für ein gelöstes Rätsel */
+export const starsFor = (level: Level): number => level
+
+/** Der Stand nach einer Eingabe; mit der letzten richtigen Zahl kommen die Sterne dazu. */
+export function afterEntry(state: KidsState, cell: number, digit: number): KidsState {
+  const values = state.values.map((d, i) => (i === cell ? digit : d))
+  const finished = values.every((d, i) => d === state.puzzle.solution[i])
+  return finished
+    ? { puzzle: state.puzzle, values, solved: state.solved + 1, stars: state.stars + starsFor(state.puzzle.level) }
+    : { ...state, values }
+}
+
+const fresh = (size: Size, level: Level, solved: number, stars: number): KidsState => {
   const puzzle = generateKidsPuzzle(size, level)
-  return { puzzle, values: [...puzzle.givens], solved }
+  return { puzzle, values: [...puzzle.givens], solved, stars }
 }
 
 /** Prüft einen gespeicherten Stand; Unlesbares wird verworfen. */
 export function restoreKids(stored: unknown): KidsState | null {
   if (typeof stored !== 'object' || stored === null) return null
-  const { puzzle, values, solved } = stored as Partial<KidsState>
+  const { puzzle, values, solved, stars } = stored as Partial<KidsState>
   if (!puzzle || !isSize(puzzle.size) || !isLevel(puzzle.level)) return null
   const cells = puzzle.size * puzzle.size
   const isGrid = (grid: unknown, min: number): grid is number[] =>
     Array.isArray(grid) && grid.length === cells && grid.every((d) => Number.isInteger(d) && d >= min && d <= puzzle.size)
   if (!isGrid(puzzle.givens, 0) || !isGrid(puzzle.solution, 1) || !isGrid(values, 0)) return null
   if (puzzle.givens.some((d, i) => d !== 0 && (d !== puzzle.solution[i] || d !== values[i]))) return null
-  return { puzzle, values, solved: typeof solved === 'number' && solved >= 0 ? Math.floor(solved) : 0 }
+  const count = (n: unknown) => (typeof n === 'number' && n >= 0 ? Math.floor(n) : null)
+  const puzzles = count(solved) ?? 0
+  // Früher zählte jedes gelöste Rätsel als ein Stern; solche Stände behalten ihre Sterne.
+  return { puzzle, values, solved: puzzles, stars: count(stars) ?? puzzles }
 }
 
 /** So lange leuchtet ein richtig gefülltes Feld: eine Sekunde grün, zwei Sekunden Ausblenden. */
@@ -47,8 +64,8 @@ interface Props {
 
 /** Kindermodus: kleine Bretter, große Felder, keine Uhr, kein Fehlerzähler, Hilfe in einfachen Worten. */
 export function Kids({ active, cellPad }: Props) {
-  const [state, setState] = useState<KidsState>(() => restoreKids(load('kids')) ?? fresh(4, 1, 0))
-  const { puzzle, values, solved } = state
+  const [state, setState] = useState<KidsState>(() => restoreKids(load('kids')) ?? fresh(4, 1, 0, 0))
+  const { puzzle, values, solved, stars } = state
   const { size, level, givens, solution } = puzzle
   const shape = SHAPES[size]
   const [selected, setSelected] = useState(() => Math.max(0, values.indexOf(0)))
@@ -77,6 +94,8 @@ export function Kids({ active, cellPad }: Props) {
   }, [right])
   /** Das Rätsel wurde gerade eben gelöst (nicht: ein gelöstes Rätsel wurde wieder geöffnet). */
   const [party, setParty] = useState(false)
+  /** Gerade eben gab es Sterne: Der Text nennt sie, der Zähler hüpft. */
+  const [gained, setGained] = useState(false)
 
   const [padOpen, setPadOpen] = useState(false)
   const showPad = padOpen && cellPad && !done && givens[selected] === 0
@@ -88,19 +107,21 @@ export function Kids({ active, cellPad }: Props) {
   }
 
   const start = (nextSize: Size, nextLevel: Level) => {
-    const next = fresh(nextSize, nextLevel, solved)
+    const next = fresh(nextSize, nextLevel, solved, stars)
     setState(next)
     setSelected(Math.max(0, next.values.indexOf(0)))
     setHelping(false)
     setRight([])
     setParty(false)
+    setGained(false)
   }
 
   const enter = (cell: number, digit: number) => {
     if (done || givens[cell] !== 0 || values[cell] === digit || (digit !== 0 && placed(digit) >= size)) return
-    const next = values.map((d, i) => (i === cell ? digit : d))
-    const finished = next.every((d, i) => d === solution[i])
-    setState({ puzzle, values: next, solved: solved + (finished ? 1 : 0) })
+    const next = afterEntry(state, cell, digit)
+    const finished = next.solved > solved
+    setState(next)
+    setGained(finished)
     const others = right.filter((r) => r.cell !== cell)
     const turn = Math.max(0, ...right.map((r) => r.turn)) + 1
     setRight(digit !== 0 && digit === solution[cell] ? [...others, { cell, turn, until: Date.now() + RIGHT_MS }] : others)
@@ -142,7 +163,11 @@ export function Kids({ active, cellPad }: Props) {
   const tint = (cell: number) => shown.filter((u) => u.cells.includes(cell)).map((u) => `in-${u.kind}`)
 
   let message = 'Tippe ein leeres Feld an und dann eine Zahl.'
-  if (done) message = PRAISE[solved % PRAISE.length]
+  if (done) {
+    const earned = starsFor(level)
+    message = PRAISE[solved % PRAISE.length]
+    if (gained) message += earned === 1 ? ' Dafür bekommst du einen Stern.' : ` Dafür bekommst du ${earned} Sterne.`
+  }
   else if (wrongCell >= 0) {
     const digit = values[wrongCell]
     message = clashUnit
@@ -166,13 +191,13 @@ export function Kids({ active, cellPad }: Props) {
         </div>
         <div className="tabs" role="group" aria-label="Stufe">
           {([1, 2, 3] as Level[]).map((l) => (
-            <button key={l} type="button" aria-pressed={level === l} aria-label={`Stufe ${l}`} onClick={() => level !== l && start(size, l)}>
+            <button key={l} type="button" aria-pressed={level === l} aria-label={`Stufe ${l}`} title={l === 1 ? '1 Stern je gelöstem Rätsel' : `${l} Sterne je gelöstem Rätsel`} onClick={() => level !== l && start(size, l)}>
               {'★'.repeat(l)}
             </button>
           ))}
         </div>
-        <span className="kids-score" aria-label={`${solved} Rätsel gelöst`}>
-          <b>★</b> {solved}
+        <span className={gained ? 'kids-score gain' : 'kids-score'} aria-label={stars === 1 ? '1 Stern gesammelt' : `${stars} Sterne gesammelt`}>
+          <b>★</b> {stars}
         </span>
       </div>
 
