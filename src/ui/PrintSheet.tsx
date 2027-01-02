@@ -133,13 +133,18 @@ function Sheet({ job, page }: { job: PrintJob; page: string }) {
       </header>
       <div className="print-grids">
         {job.grids.map((grid, index) => (
-          <div key={index} className="print-grid" style={{ gridTemplateColumns: `repeat(${size}, 1fr)` }}>
+          <div key={index} className="print-grid">
             {grid.map((digit, cell) => {
               const row = Math.floor(cell / size)
               const col = cell % size
-              const classes = [(col + 1) % boxCols === 0 && col < size - 1 ? 'box-right' : '', (row + 1) % boxRows === 0 && row < size - 1 ? 'box-bottom' : '']
+              const classes = [
+                (col + 1) % boxCols === 0 && col < size - 1 ? 'box-right' : '',
+                (row + 1) % boxRows === 0 && row < size - 1 ? 'box-bottom' : '',
+                col === size - 1 ? 'last-col' : '',
+                row === size - 1 ? 'last-row' : '',
+              ]
               return (
-                <span key={cell} className={classes.join(' ').trim() || undefined}>
+                <span key={cell} className={classes.filter(Boolean).join(' ') || undefined}>
                   {digit || ''}
                 </span>
               )
