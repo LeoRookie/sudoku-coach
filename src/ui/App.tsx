@@ -46,9 +46,11 @@ interface Props {
   /** Ein Fenster außerhalb der App ist offen; Spielzeit und Tastatur ruhen. */
   suspended: boolean
   onProfiles(): void
+  /** Öffnet die Seite „Profilverwaltung“. */
+  onAdmin(): void
 }
 
-export function App({ profile, suspended, onProfiles }: Props) {
+export function App({ profile, suspended, onProfiles, onAdmin }: Props) {
   const offline = useSyncStatus() === 'offline'
   const [game, dispatch] = useReducer(gameReducer, null, () => restoreGame(load('game')))
   const [settings, setSettings] = useState(loadSettings)
@@ -205,7 +207,7 @@ export function App({ profile, suspended, onProfiles }: Props) {
         </button>
       </nav>
 
-      {kidsMode && <Kids active={dialog === null && !suspended} />}
+      {kidsMode && <Kids active={dialog === null && !suspended} cellPad={settings.cellPad} />}
       {!kidsMode && view === 'learn' && <Learn cellPad={settings.cellPad} />}
 
       <section className="play" hidden={kidsMode || view !== 'play'} aria-busy={creating !== null}>
@@ -423,6 +425,15 @@ export function App({ profile, suspended, onProfiles }: Props) {
             <button type="button" className="primary" onClick={() => setDialog(null)}>
               Fertig
             </button>
+            <a
+              href="#verwaltung"
+              onClick={(event) => {
+                event.preventDefault()
+                onAdmin()
+              }}
+            >
+              Profilverwaltung
+            </a>
           </div>
         </Dialog>
       )}

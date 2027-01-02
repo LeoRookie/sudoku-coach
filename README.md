@@ -7,7 +7,7 @@ Eine Sudoku-Webapp für klassisches 9x9. Sie läuft komplett im Browser, ohne Se
 - Spielbrett mit Notizen, Rückgängig/Wiederholen, Pause und Spielzeit
 - Fehlerprüfung sofort oder auf Knopfdruck
 - Einstellungen: Markierungen (Fehler, doppelte und gleiche Ziffern, Zeile/Spalte/Block) und Hilfen einzeln schaltbar
-- Kindermodus (je Profil, Umschalter „Kinder“ neben dem Titel): Bretter 4x4 und 6x6 in drei Stufen, große Felder, Hilfe in einfachen Worten, ohne Uhr und Fehlerzähler
+- Kindermodus (je Profil, Umschalter „Kinder“ unter dem Titel): Bretter 4x4 und 6x6 in drei Stufen, große Felder, Hilfe in einfachen Worten, ohne Uhr und Fehlerzähler; richtige Zahlen leuchten grün auf, ein gelöstes Rätsel wird mit einem Feuerwerk gefeiert; der Ziffernblock am Feld gilt auch hier
 - Farbschema wählbar: Hell, Beige (augenfreundlich), Dunkel und Apricot; ohne Wahl richtet sich die App nach dem Gerät
 - Optionaler Ziffernblock direkt am Feld für Ziffern und Notizen
 - Gestufte Hinweise: erst die Technik, dann die Region, dann die Lösung mit Begründung und farbiger Darstellung
@@ -31,12 +31,18 @@ Tastatur: Pfeiltasten, 1-9, Entf/Rücktaste, N für Notizen, Strg+Z und Strg+Y.
 
 Beim ersten Start legt man ein Profil mit eindeutigem Namen an; die App vergibt dazu eine ID (z. B. `P-7K3F`).
 Spielstand, Spielzeit, Einstellungen und Lernfortschritt gehören zum Profil. Über das runde Kürzel oben rechts
-lässt sich das Profil wechseln oder ein weiteres anlegen.
+lässt sich das Profil wechseln oder ein weiteres anlegen. Eine Suchleiste filtert die Liste bei jeder Tasteneingabe
+nach Name oder ID.
+
+Die Seite „Profilverwaltung“ (Link in der untersten Zeile der Einstellungen, Adresse `#verwaltung`) zeigt alle Profile
+in einer Tabelle mit ihren Ständen und Einstellungen. Dort lassen sich Profile nach einer Rückfrage endgültig löschen.
 
 Die Profile liegen in einer zentralen Tabelle `profiles` in einem Supabase-Projekt (Erprobung, ohne Zugangskontrolle:
-jeder Nutzer der App sieht alle Profile und kann jedes auswählen). Einrichtung:
+jeder Nutzer der App sieht alle Profile, kann jedes auswählen und jedes löschen). Einrichtung:
 
 1. In Supabase ein Projekt anlegen und `server/profiles.sql` im SQL Editor ausführen.
+   Eine Tabelle aus der Zeit vor der Profilverwaltung bekommt das Löschrecht mit `server/profiles-loeschen.sql`;
+   ohne diesen Nachtrag meldet die App beim Löschen, dass es noch nicht freigeschaltet ist.
 2. Adresse und öffentlichen Schlüssel (publishable key) in `.env.production` eintragen:
    `VITE_SUPABASE_URL=https://xxxx.supabase.co` und `VITE_SUPABASE_KEY=sb_publishable_...`.
    Der geheime Schlüssel (secret key) gehört nicht ins Repository.

@@ -1,16 +1,37 @@
 import { useEffect, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { openProfile, rememberedProfileId } from '../profiles/session'
+import { Admin } from './Admin'
 import type { ProfileInfo } from '../profiles/store'
 import { App } from './App'
 import { Dialog } from './Dialog'
 import { Profiles } from './Profiles'
+
+const ADMIN_HASH = '#verwaltung'
+const atAdmin = () => window.location.hash === ADMIN_HASH
 
 /** Sorgt dafür, dass immer ein Profil aktiv ist, bevor die App ihre Daten liest. */
 export function Root() {
   const [profile, setProfile] = useState<ProfileInfo | null>(null)
   const [starting, setStarting] = useState(() => rememberedProfileId() !== null)
   const [choosing, setChoosing] = useState(false)
+  /** Die Profilverwaltung ist eine eigene Seite unter der Adresse #verwaltung. */
+  const [admin, setAdmin] = useState(atAdmin)
+  useEffect(() => {
+    const follow = () => setAdmin(atAdmin())
+    window.addEventListener('hashchange', follow)
+    return () => window.removeEventListener('hashchange', follow)
+  }, [])
+  const showAdmin = (show: boolean) => {
+    setAdmin(show)
+    setChoosing(false)
+    // Die Adresse folgt, damit „Zurück“ im Browser funktioniert; wo das nicht geht, reicht der Zustand.
+    try {
+      if (atAdmin() !== show) window.location.hash = show ? ADMIN_HASH : ''
+    } catch {
+      // eingebettete Seiten dürfen ihre Adresse nicht immer ändern
+    }
+  }
 
   // Beim Start das zuletzt gewählte Profil fortsetzen.
   useEffect(() => {
@@ -47,10 +68,14 @@ export function Root() {
       </main>
     )
   }
+  if (admin) {
+    // Die App ist solange ausgehängt: Sie speichert nichts, während Profile gelöscht werden.
+    return <Admin activeId={profile?.id ?? null} onDeleted={(id) => id === profile?.id && setProfile(null)} onBack={() => showAdmin(false)} />
+  }
   return (
     <>
       {profile ? (
-        <App key={profile.id} profile={profile} suspended={choosing} onProfiles={() => setChoosing(true)} />
+        <App key={profile.id} profile={profile} suspended={choosing} onProfiles={() => setChoosing(true)} onAdmin={() => showAdmin(true)} />
       ) : (
         <main>
           <header>

@@ -1,6 +1,6 @@
 import { useEffect, useState, useSyncExternalStore, type FormEvent } from 'react'
 import { createProfile, openProfile, profileStore, subscribeSync, syncStatus } from '../profiles/session'
-import { NAME_MAX, ProfileError, type ProfileInfo } from '../profiles/store'
+import { matchesSearch, NAME_MAX, ProfileError, type ProfileInfo } from '../profiles/store'
 
 interface Props {
   active: ProfileInfo | null
@@ -18,6 +18,7 @@ export function Profiles({ active, onOpen }: Props) {
   const store = profileStore()
   const [profiles, setProfiles] = useState<ProfileInfo[] | null>(null)
   const [name, setName] = useState('')
+  const [search, setSearch] = useState('')
   const [kids, setKids] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -51,6 +52,7 @@ export function Profiles({ active, onOpen }: Props) {
     void run(() => createProfile(name, kids))
   }
 
+  const shown = profiles?.filter((profile) => matchesSearch(profile, search)) ?? []
   return (
     <div className="profiles">
       <p className="aside">
@@ -64,8 +66,20 @@ export function Profiles({ active, onOpen }: Props) {
       ) : profiles.length === 0 ? (
         !error && <p>Noch gibt es kein Profil. Lege das erste an.</p>
       ) : (
-        <ul>
-          {profiles.map((profile) => (
+        <>
+          {/* Die Liste folgt jeder Tasteneingabe; einen Knopf zum Suchen braucht es nicht. */}
+          <input
+            type="search"
+            className="search"
+            value={search}
+            placeholder="Suchen (Name oder ID)"
+            aria-label="Profil suchen"
+            autoComplete="off"
+            onChange={(event) => setSearch(event.target.value)}
+          />
+          {shown.length === 0 && <p>Kein Profil passt zu „{search.trim()}“.</p>}
+          <ul hidden={shown.length === 0}>
+          {shown.map((profile) => (
             <li key={profile.id}>
               <button
                 type="button"
@@ -82,7 +96,8 @@ export function Profiles({ active, onOpen }: Props) {
               </button>
             </li>
           ))}
-        </ul>
+          </ul>
+        </>
       )}
       <form onSubmit={create}>
         <label htmlFor="profile-name">Neues Profil</label>
