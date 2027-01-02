@@ -110,7 +110,8 @@ export function Kids({ active, cellPad }: Props) {
 
   /** Blatt zum Ausdrucken: neue Rätsel in der gewählten Größe und Stufe. */
   const printJob = (): PrintJob => ({
-    title: `Sudoku ${size}x${size}, Stufe ${'★'.repeat(level)}`,
+    title: `Sudoku ${size}x${size}, Stufe`,
+    stars: { earned: level, of: 3 },
     size,
     boxRows: shape.boxRows,
     boxCols: shape.boxCols,

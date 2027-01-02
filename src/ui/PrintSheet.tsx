@@ -6,6 +6,8 @@ import { Icon } from './icons'
 export interface PrintJob {
   /** Überschrift, z. B. „Sudoku 9x9, Mittel“ */
   title: string
+  /** Kindermodus: Stufe als Sterne hinter der Überschrift; die nicht gewählten Stufen erscheinen hellgrau. */
+  stars?: { earned: number; of: number }
   size: 4 | 6 | 9
   /** Zeilen und Spalten eines Blocks */
   boxRows: number
@@ -62,7 +64,16 @@ function Sheet({ job }: { job: PrintJob }) {
   return (
     <section className={`print-sheet print-${size}`} aria-hidden="true">
       <header>
-        <b>{job.title}</b>
+        <b>
+          {job.title}
+          {job.stars && (
+            <>
+              {' '}
+              {'★'.repeat(job.stars.earned)}
+              <i>{'★'.repeat(job.stars.of - job.stars.earned)}</i>
+            </>
+          )}
+        </b>
         <span>Name: ____________________</span>
       </header>
       <div className="print-grids">
