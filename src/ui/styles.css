@@ -369,10 +369,13 @@ button.icon { padding: 0; width: 44px; display: grid; place-items: center; }
   /* Zwei 9x9 oder drei 6x6 untereinander, vier 4x4 im Rechteck */
   .print-grids { flex: 1; display: grid; justify-content: center; align-content: space-evenly; justify-items: center; gap: 6mm; }
   .print-4 .print-grids { grid-template-columns: repeat(2, auto); gap: 10mm; }
-  .print-grid { --side: 118mm; --cell: calc(var(--side) / 9); display: grid; width: var(--side); height: var(--side); border: 0.9mm solid #000; break-inside: avoid; }
-  .print-6 .print-grid { --side: 78mm; --cell: calc(var(--side) / 6); }
-  .print-4 .print-grid { --side: 86mm; --cell: calc(var(--side) / 4); }
-  .print-grid span { display: grid; place-items: center; border: solid #777; border-width: 0 0.2mm 0.2mm 0; font-size: calc(var(--cell) * 0.6); font-weight: 600; line-height: 1; }
-  .print-grid span.box-right, .print-grid span.box-right.box-bottom { border-right: 0.7mm solid #000; }
-  .print-grid span.box-bottom { border-bottom: 0.7mm solid #000; }
+  /* Feste Zeilen und Spalten in ganzen Pixeln: Leere Zeilen behalten ihre Höhe, und alle Linien fallen gleich stark aus. */
+  .print-grid { --cell: 50px; --n: 9; display: grid; grid-template-columns: repeat(var(--n), var(--cell)); grid-template-rows: repeat(var(--n), var(--cell)); box-sizing: content-box; width: calc(var(--n) * var(--cell)); height: calc(var(--n) * var(--cell)); border: 3px solid #000; break-inside: avoid; }
+  .print-6 .print-grid { --cell: 49px; --n: 6; }
+  .print-4 .print-grid { --cell: 81px; --n: 4; }
+  .print-grid span { display: grid; place-items: center; width: var(--cell); height: var(--cell); border: solid #000; border-width: 0 1px 1px 0; font-size: calc(var(--cell) * 0.6); font-weight: 600; line-height: 1; }
+  .print-grid span.box-right { border-right-width: 3px; }
+  .print-grid span.box-bottom { border-bottom-width: 3px; }
+  .print-grid span.last-col { border-right-width: 0; }
+  .print-grid span.last-row { border-bottom-width: 0; }
 }
