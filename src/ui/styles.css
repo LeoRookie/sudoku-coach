@@ -201,6 +201,10 @@ main:has(.kids) header, main:has(.kids) .modes, .kids { width: var(--kboard); ma
 .kids-choice .tabs button { min-height: 44px; padding: 0 9px; font-size: 15px; }
 .kids-score { margin-left: auto; font-size: 18px; font-weight: 600; white-space: nowrap; }
 .kids-score b { color: var(--selected); }
+/* Neue Sterne: Der Zähler hüpft kurz. */
+.kids-score.gain { animation: kids-gain 0.9s ease-out; transform-origin: right center; }
+@keyframes kids-gain { 30% { transform: scale(1.7); } 55% { transform: scale(0.95); } 75% { transform: scale(1.15); } }
+@media (prefers-reduced-motion: reduce) { .kids-score.gain { animation: none; } }
 .kboard {
   width: var(--kboard); aspect-ratio: 1; display: grid; grid-template: repeat(var(--n), minmax(0, 1fr)) / repeat(var(--n), minmax(0, 1fr));
   background: var(--paper); border: 3px solid var(--frame); border-radius: 10px; overflow: hidden; user-select: none; -webkit-user-select: none;

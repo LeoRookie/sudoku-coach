@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import { seededRandom } from '../src/engine/random'
 import { candidates, clashes, fillGrid, findStep, GAPS, generateKidsPuzzle, SHAPES, sharedUnit, solveBySteps, type Level, type Shape, type Size } from '../src/kids/engine'
+import { afterEntry, restoreKids, starsFor, type KidsState } from '../src/kids/Kids'
 
 /** Zählt alle Lösungen durch Ausprobieren, unabhängig vom Löser des Kindermodus. */
 function countSolutions(shape: Shape, grid: number[]): number {
@@ -80,5 +81,33 @@ describe.each([4, 6] as Size[])('Rätsel %ix%i', (size) => {
       gapsTotal += gaps
     }
     console.log(`${size}x${size} Stufe ${level}: im Mittel ${(gapsTotal / 40).toFixed(1)} von höchstens ${GAPS[size][level]} Lücken`)
+  })
+})
+
+describe('Sterne', () => {
+  /** Ein Rätsel, dem nur noch die letzte Zahl fehlt. */
+  const almostDone = (size: Size, level: Level, solved: number, stars: number): { state: KidsState; cell: number } => {
+    const puzzle = generateKidsPuzzle(size, level, seededRandom(7))
+    const cell = puzzle.givens.indexOf(0)
+    return { state: { puzzle, values: puzzle.solution.map((d, i) => (i === cell ? 0 : d)), solved, stars }, cell }
+  }
+
+  test.each([1, 2, 3] as Level[])('ein gelöstes Rätsel der Stufe %i bringt so viele Sterne wie die Stufe', (level) => {
+    const { state, cell } = almostDone(6, level, 2, 5)
+    expect(starsFor(level)).toBe(level)
+    expect(afterEntry(state, cell, state.puzzle.solution[cell])).toMatchObject({ solved: 3, stars: 5 + level })
+  })
+  test('eine falsche oder gelöschte Zahl bringt keine Sterne', () => {
+    const { state, cell } = almostDone(4, 3, 2, 5)
+    const wrong = (state.puzzle.solution[cell] % 4) + 1
+    expect(afterEntry(state, cell, wrong)).toMatchObject({ solved: 2, stars: 5 })
+    expect(afterEntry(afterEntry(state, cell, wrong), cell, 0)).toMatchObject({ solved: 2, stars: 5, values: state.values })
+  })
+  test('ein Stand aus der Zeit vor den Sternen behält je gelöstem Rätsel einen Stern', () => {
+    const { state } = almostDone(4, 1, 4, 0)
+    const { stars: _stars, ...old } = state
+    expect(restoreKids(old)).toMatchObject({ solved: 4, stars: 4 })
+    expect(restoreKids({ ...old, stars: 9 })).toMatchObject({ solved: 4, stars: 9 })
+    expect(restoreKids({ ...old, stars: -1 })).toMatchObject({ solved: 4, stars: 4 })
   })
 })

@@ -121,7 +121,7 @@ export function Admin({ activeId, onDeleted, onBack }: Props) {
                 <th colSpan={2} scope="colgroup">
                   Lernen
                 </th>
-                <th colSpan={3} scope="colgroup">
+                <th colSpan={4} scope="colgroup">
                   Kindermodus
                 </th>
                 <th colSpan={SETTINGS.length + 1} scope="colgroup">
@@ -143,6 +143,7 @@ export function Admin({ activeId, onDeleted, onBack }: Props) {
                 <th scope="col">Techniken sicher</th>
                 <th scope="col">Aktiv</th>
                 <th scope="col">Brett</th>
+                <th scope="col">Sterne</th>
                 <th scope="col">Rätsel gelöst</th>
                 <th scope="col">Farbschema</th>
                 {SETTINGS.map(({ key, name }) => (
@@ -178,6 +179,7 @@ export function Admin({ activeId, onDeleted, onBack }: Props) {
                     </td>
                     <td>{onOff(settings.kidsMode)}</td>
                     <td>{kids ? `${kids.size}x${kids.size}, Stufe ${kids.level}` : NONE}</td>
+                    <td>{kids ? kids.stars : NONE}</td>
                     <td>{kids ? kids.solved : NONE}</td>
                     <td>{themeName(profile)}</td>
                     {SETTINGS.map(({ key }) => (

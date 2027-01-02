@@ -18,7 +18,7 @@ export interface ProfileSummary {
   mastered: number
   techniques: number
   /** Stand des Kindermodus; null, wenn er nie genutzt wurde */
-  kids: { size: number; level: number; solved: number } | null
+  kids: { size: number; level: number; solved: number; stars: number } | null
 }
 
 export function summarize({ info, data }: StoredProfile): ProfileSummary {
@@ -40,6 +40,6 @@ export function summarize({ info, data }: StoredProfile): ProfileSummary {
     exercises: progress.reduce((sum, n) => sum + n, 0),
     mastered: progress.filter((n) => n >= GOAL).length,
     techniques: TECHNIQUES.length,
-    kids: kids && { size: kids.puzzle.size, level: kids.puzzle.level, solved: kids.solved },
+    kids: kids && { size: kids.puzzle.size, level: kids.puzzle.level, solved: kids.solved, stars: kids.stars },
   }
 }
