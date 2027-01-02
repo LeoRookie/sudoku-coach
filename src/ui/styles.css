@@ -360,7 +360,7 @@ button.icon { padding: 0; width: 44px; display: grid; place-items: center; }
   .print-sheet { display: flex; flex-direction: column; height: 271mm; color: #000; font-family: 'Lexend Variable', 'Segoe UI', system-ui, sans-serif; }
   .print-sheet header { display: flex; justify-content: space-between; align-items: baseline; width: auto; margin: 0; font-size: 13pt; }
   .print-sheet header b { font-size: 16pt; font-weight: 700; }
-  .print-sheet header i { font-style: normal; color: #c4c4c4; }
+  .print-sheet header i { font-style: normal; color: #d6d6d6; }
   .print-sheet footer { text-align: right; font-size: 9pt; color: #555; }
   /* Zwei 9x9 oder drei 6x6 untereinander, vier 4x4 im Rechteck */
   .print-grids { flex: 1; display: grid; justify-content: center; align-content: space-evenly; justify-items: center; gap: 6mm; }
