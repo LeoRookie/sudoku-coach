@@ -11,6 +11,7 @@ import { load, save } from '../profiles/session'
 import type { ProfileInfo } from '../profiles/store'
 import { Board, Legend } from './Board'
 import { CellPad, useCellPadDismiss } from './CellPad'
+import { PrintButton, PUZZLES_PER_SHEET, type PrintJob } from './PrintSheet'
 import { Dialog } from './Dialog'
 import { Icon } from './icons'
 import { Kids } from '../kids/Kids'
@@ -67,6 +68,13 @@ export function App({ profile, suspended, onProfiles, onAdmin }: Props) {
   const solved = game !== null && isSolved(game)
   const playing = game !== null && !solved && !paused && !creating && dialog === null && view === 'play' && !suspended && !kidsMode
   const timer = useTimer(playing)
+
+  /** Blatt zum Ausdrucken: neue 9x9-Rätsel in der Schwierigkeit des laufenden Spiels. */
+  const printJob = async (): Promise<PrintJob> => {
+    const difficulty = game?.difficulty ?? 'leicht'
+    const puzzles = await Promise.all(Array.from({ length: PUZZLES_PER_SHEET[9] }, () => createPuzzle(difficulty)))
+    return { title: `Sudoku 9x9, ${difficultySpec(difficulty).name}`, size: 9, boxRows: 3, boxCols: 3, grids: puzzles.map((p) => p.givens) }
+  }
 
   const start = async (difficulty: Difficulty, closeDialog = true) => {
     if (closeDialog) setDialog(null)
@@ -194,6 +202,7 @@ export function App({ profile, suspended, onProfiles, onAdmin }: Props) {
             </button>
           </div>
         )}
+        {!kidsMode && <PrintButton make={printJob} />}
         <button
           type="button"
           className="kids-toggle"
