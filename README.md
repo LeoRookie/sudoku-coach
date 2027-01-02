@@ -10,6 +10,7 @@ Eine Sudoku-Webapp für klassisches 9x9. Sie läuft komplett im Browser, ohne Se
 - Kindermodus (je Profil, Umschalter „Kinder“ unter dem Titel): Bretter 4x4 und 6x6 in drei Stufen, große Felder, Hilfe in einfachen Worten, ohne Uhr und Fehlerzähler; richtige Zahlen leuchten grün auf, ein gelöstes Rätsel wird mit einem Feuerwerk gefeiert und bringt je nach Stufe 1 bis 3 Sterne; der Ziffernblock am Feld gilt auch hier
 - Farbschema wählbar: Hell, Beige (augenfreundlich), Dunkel und Apricot; ohne Wahl richtet sich die App nach dem Gerät
 - Optionaler Ziffernblock direkt am Feld für Ziffern und Notizen
+- Drucken: Knopf neben „Spielen/Lernen“ und im Kindermodus neben den Stufen; ein A4-Blatt mit zwei 9x9, drei 6x6 oder vier 4x4 in der eingestellten Schwierigkeit
 - Gestufte Hinweise: erst die Technik, dann die Region, dann die Lösung mit Begründung und farbiger Darstellung
 - Lernbereich: je Technik eine Lektion mit Beispiel und Übungsrätseln, Fortschritt je Technik
 - Neue Rätsel entstehen auf dem Gerät und haben immer genau eine Lösung

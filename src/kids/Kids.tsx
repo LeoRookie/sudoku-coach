@@ -2,7 +2,9 @@ import { useEffect, useState, type CSSProperties } from 'react'
 import { load, save } from '../profiles/session'
 import { CellPad, useCellPadDismiss } from '../ui/CellPad'
 import { Icon } from '../ui/icons'
+import { PrintButton, PUZZLES_PER_SHEET, type PrintJob } from '../ui/PrintSheet'
 import { Fireworks } from './Fireworks'
+import { seededRandom } from '../engine/random'
 import { clashes, findStep, generateKidsPuzzle, isLevel, isSize, SHAPES, sharedUnit, type KidsPuzzle, type Level, type Size, type Step, type Unit } from './engine'
 
 /** Spielstand des Kindermodus; er gehört zum Profil. */
@@ -106,6 +108,17 @@ export function Kids({ active, cellPad }: Props) {
     setSelected(cell)
   }
 
+  /** Blatt zum Ausdrucken: neue Rätsel in der gewählten Größe und Stufe. */
+  const printJob = (pages: number): PrintJob => ({
+    title: `Sudoku ${size}x${size}, Stufe`,
+    stars: { earned: level, of: 3 },
+    size,
+    boxRows: shape.boxRows,
+    boxCols: shape.boxCols,
+    // Jedes Rätsel bekommt einen eigenen Startwert, sonst wären alle auf dem Blatt gleich.
+    grids: Array.from({ length: pages * PUZZLES_PER_SHEET[size] }, (_, i) => generateKidsPuzzle(size, level, seededRandom(Date.now() + i * 7919)).givens),
+  })
+
   const start = (nextSize: Size, nextLevel: Level) => {
     const next = fresh(nextSize, nextLevel, solved, stars)
     setState(next)
@@ -146,6 +159,8 @@ export function Kids({ active, cellPad }: Props) {
   useEffect(() => {
     if (!active) return
     const onKey = (event: KeyboardEvent) => {
+      // Tasten in einem offenen Fenster (z. B. der Seitenauswahl beim Drucken) gehören nicht dem Brett.
+      if (event.target instanceof Element && event.target.closest('dialog')) return
       if (event.ctrlKey || event.metaKey || event.altKey) return
       const moves: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -size, ArrowDown: size }
       if (/^[1-9]$/.test(event.key) && Number(event.key) <= size) enter(selected, Number(event.key))
@@ -196,6 +211,7 @@ export function Kids({ active, cellPad }: Props) {
             </button>
           ))}
         </div>
+        <PrintButton make={printJob} />
         <span className={gained ? 'kids-score gain' : 'kids-score'} aria-label={stars === 1 ? '1 Stern gesammelt' : `${stars} Sterne gesammelt`}>
           <b>★</b> {stars}
         </span>

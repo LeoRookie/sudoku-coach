@@ -2,7 +2,7 @@ import { useEffect, useReducer, useRef, useState } from 'react'
 import { explain, findHint, highlightFor, regionHint, techniqueName } from '../coach/hints'
 import { LESSONS } from '../coach/lessons'
 import { DIGITS, has } from '../engine/board'
-import { DIFFICULTIES, difficultySpec, type Difficulty } from '../engine/generator'
+import { DIFFICULTIES, difficultySpec, type Difficulty, type Puzzle } from '../engine/generator'
 import { createPuzzle } from '../game/createPuzzle'
 import { gameReducer, isFull, isSolved, restoreGame, visibleErrors, type GameAction } from '../game/game'
 import { loadSettings, SETTINGS, type SwitchKey } from '../game/settings'
@@ -11,6 +11,7 @@ import { load, save } from '../profiles/session'
 import type { ProfileInfo } from '../profiles/store'
 import { Board, Legend } from './Board'
 import { CellPad, useCellPadDismiss } from './CellPad'
+import { PrintButton, PUZZLES_PER_SHEET, type PrintJob } from './PrintSheet'
 import { Dialog } from './Dialog'
 import { Icon } from './icons'
 import { Kids } from '../kids/Kids'
@@ -68,6 +69,18 @@ export function App({ profile, suspended, onProfiles, onAdmin }: Props) {
   const playing = game !== null && !solved && !paused && !creating && dialog === null && view === 'play' && !suspended && !kidsMode
   const timer = useTimer(playing)
 
+  /** Blatt zum Ausdrucken: neue 9x9-Rätsel in der Schwierigkeit des laufenden Spiels. */
+  const printJob = async (pages: number): Promise<PrintJob> => {
+    const difficulty = game?.difficulty ?? 'leicht'
+    const puzzles: Puzzle[] = []
+    // Immer nur ein paar Rätsel gleichzeitig erzeugen, damit das Gerät nicht überlastet wird.
+    while (puzzles.length < pages * PUZZLES_PER_SHEET[9]) {
+      const batch = Math.min(4, pages * PUZZLES_PER_SHEET[9] - puzzles.length)
+      puzzles.push(...(await Promise.all(Array.from({ length: batch }, () => createPuzzle(difficulty)))))
+    }
+    return { title: `Sudoku 9x9, ${difficultySpec(difficulty).name}`, size: 9, boxRows: 3, boxCols: 3, grids: puzzles.map((p) => p.givens) }
+  }
+
   const start = async (difficulty: Difficulty, closeDialog = true) => {
     if (closeDialog) setDialog(null)
     setFailed(false)
@@ -115,6 +128,8 @@ export function App({ profile, suspended, onProfiles, onAdmin }: Props) {
   useEffect(() => {
     if (!playing) return
     const onKey = (event: KeyboardEvent) => {
+      // Tasten in einem offenen Fenster (z. B. der Seitenauswahl beim Drucken) gehören nicht dem Brett.
+      if (event.target instanceof Element && event.target.closest('dialog')) return
       const action = actionForKey(event, cleanNotes)
       if (!action) return
       event.preventDefault()
@@ -194,6 +209,7 @@ export function App({ profile, suspended, onProfiles, onAdmin }: Props) {
             </button>
           </div>
         )}
+        {!kidsMode && <PrintButton make={printJob} />}
         <button
           type="button"
           className="kids-toggle"
